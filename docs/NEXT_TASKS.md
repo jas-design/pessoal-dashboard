@@ -28,6 +28,8 @@ erro de RLS ou fallback indevido para métricas legadas.
 - Isolar qualquer fato legado v1, documento secundário, versão antiga, ETag
   divergente ou competência ambígua.
 - Produzir a matriz de revisão e solicitar autorização específica.
+- Validar o parser 12A.3 no XLSX privado real antes de qualquer correção ou
+  reprocessamento; os testes versionados cobrem o contrato, não o documento.
 
 **Gate:** exatamente um documento primário atual, quatro métricas canônicas e
 nenhuma divergência aberta.
@@ -48,8 +50,9 @@ de identidade, RLS, ETag, digest, competência ou cálculo.
 ## 4. Expandir fevereiro-agosto
 
 - Repetir o gate de janeiro mês a mês.
-- Antes de junho-agosto, resolver documentalmente a divergência entre receita
-  em `B24` no banco e `B23` no parser/workflow versionados.
+- O parser e o 12B versionados já aceitam receita nas linhas 23/24 e selecionam
+  a coluna mensal pela competência. Antes de junho-agosto, confirmar isso nos
+  originais privados e reconciliar os fatos acumulados pendentes sem sobrescrita.
 - Manter os quatro fatos legados v1 de agosto/setembro separados dos canônicos
   v2; não usá-los para completar meses sem rastreabilidade equivalente.
 - Ao final, validar a série janeiro-setembro no Dashboard e Financeiro.
@@ -68,8 +71,12 @@ de identidade, RLS, ETag, digest, competência ou cálculo.
 
 ## 6. Corrigir workflows de conteúdo sem duplicatas
 
+- Habilitar `Available in MCP`, em uma única intervenção, nas duas versões 12B
+  e nas quatro versões 13C atualmente inativas.
 - Inspecionar 13B e relacionar os warnings PDF ao node responsável.
 - Comparar as quatro cópias 13C e escolher um par canônico antes do piloto.
+- Comparar os remotos com `13c-ocr-content-queue.json`,
+  `13c-spreadsheet-content-queue.json` e o 12B local alinhado ao parser 12A.3.
 - Atualizar nomes somente depois da validação; não reimportar duplicatas.
 - Manter 13C inativo até piloto explícito de planilha e OCR.
 

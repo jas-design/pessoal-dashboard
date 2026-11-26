@@ -1,5 +1,6 @@
 import io
 import json
+import shutil
 import sys
 import unittest
 import zipfile
@@ -7,6 +8,9 @@ from pathlib import Path
 from unittest.mock import patch
 sys.path.insert(0,str(Path(__file__).resolve().parents[2]/'workers/document-content'))
 from extract import extract,MAX_FILE
+
+OCR_TOOLS_AVAILABLE = all(shutil.which(command) for command in ('pdfinfo', 'pdftoppm', 'tesseract'))
+OCR_TEST_FONT = Path('/usr/share/fonts/truetype/dejavu/DejaVuSans.ttf')
 
 class ExtractionTests(unittest.TestCase):
     def test_xlsx_all_sheets_and_cell_references(self):
@@ -54,11 +58,12 @@ class ExtractionTests(unittest.TestCase):
         with zipfile.ZipFile(data,'w') as z:
             z.writestr('xl/workbook.xml','x'); z.writestr('xl/vbaProject.bin','x')
         with self.assertRaisesRegex(ValueError,'macros_not_supported'): extract(data.getvalue(),'xlsx')
+    @unittest.skipUnless(OCR_TOOLS_AVAILABLE and OCR_TEST_FONT.exists(), 'OCR system tools are not installed')
     def test_ocr_actual_scanned_pdf(self):
         from PIL import Image,ImageDraw,ImageFont
         import subprocess
         image=Image.new('RGB',(1400,500),'white'); draw=ImageDraw.Draw(image)
-        font=ImageFont.truetype('/usr/share/fonts/truetype/dejavu/DejaVuSans.ttf',48)
+        font=ImageFont.truetype(str(OCR_TEST_FONT),48)
         draw.text((60,120),'INVOICE TEST 2026 TOTAL 1234',font=font,fill='black')
         data=io.BytesIO(); image.save(data,format='PDF',resolution=150)
         original=subprocess.run

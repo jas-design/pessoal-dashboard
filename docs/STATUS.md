@@ -18,6 +18,12 @@ ativação de workflow, aprovação ou publicação financeira.
   `finance_review_history` e `finance_review_set_document_role`.
 - O parser Kawana, o worker XLSX, a persistência v2 e as validações
   determinísticas estão versionados e cobertos por testes.
+- O parser mensal 12A.3 seleciona a coluna pela competência, aceita a receita
+  canônica nas linhas 23/24 e mantém o saldo como posição na data. O workflow
+  local 12B foi alinhado ao mesmo contrato e continua manual e bloqueado.
+- Os candidatos locais 13C para planilhas e OCR, o worker documental e o deploy
+  manual com rollback foram consolidados na branch de integração; os workflows
+  remotos permanecem inativos.
 - A publicação mensal é explícita e server-side por
   `finance_publish_monthly_metrics`; aprovar um fato não atualiza o Dashboard.
 
@@ -77,6 +83,22 @@ aprovados: receita de R$ 3.864,63, despesa de R$ 48.440,50, resultado de
 -R$ 44.575,87 e saldo de R$ 33.460,11. A igualdade receita menos despesa
 confere.
 
+### Consolidação local dos PRs #1 a #4
+
+- Branch local: `codex/integrate-automation-prs`; nenhum push ou merge remoto.
+- PR #1: comportamento B23/B24 incorporado e superado pelo parser mensal do
+  PR #4, sem reaplicar a versão intermediária.
+- PR #2: worker, migrations, workflows 13C, testes e deploy manual com rollback
+  integrados; conflitos históricos de `STATUS.md` foram descartados em favor
+  desta baseline mais recente.
+- PR #3: seleção automática da única empresa acessível integrada, preservando
+  filtros explícitos e RLS.
+- PR #4: parser 12A.3 e intake incremental integrados. O 12B versionado também
+  foi adaptado para rejeitar acumulados e validar a coluna mensal comum.
+- O n8n remoto lista duas versões 12B e quatro versões 13C, todas inativas, mas
+  nenhuma permite inspeção detalhada por MCP. Comparação remota e piloto seguem
+  bloqueados até habilitar `Available in MCP` nessas seis versões.
+
 ## Problemas operacionais conhecidos
 
 - A porta do n8n está publicada em `0.0.0.0:32768` e `:::32768`, além do
@@ -97,9 +119,14 @@ confere.
 
 - `npm run check`: 0 erros e 5 hints já existentes;
 - `npm run build`: 11 rotas estáticas, com alerta de chunk acima de 500 kB;
-- suite financeira: 92 aprovados, 3 ignorados e nenhuma falha;
+- suite financeira: 94 aprovados, 3 ignorados e nenhuma falha;
+- intake incremental: 5 aprovados e nenhuma falha;
+- 13C Node/PGlite: 2 aprovados e nenhuma falha;
+- 13C Python: 20 aprovados, 2 ignorados e nenhuma falha. Os ignorados dependem
+  do ambiente Linux de deploy e das ferramentas OCR instaladas no container;
 - suites de notificações, build estático e indicadores: 12 aprovados;
-- total: 104 aprovados, 3 ignorados e nenhuma falha;
+- total da integração executada nesta sprint: 121 aprovados, 5 ignorados e
+  nenhuma falha, além das 12 validações complementares já registradas;
 - `financial-delivery-review-readonly.sql`: executado com sucesso no Supabase
   remoto em transação somente leitura e finalizado com `rollback`.
 
@@ -114,8 +141,12 @@ aprovação documental nem funcional.
   Computer Use estava indisponível e Playwright não está instalado.
 - Validar documentalmente as quatro métricas canônicas de janeiro antes de
   solicitar autorização específica para aprovação/publicação.
-- Conferir a receita em `B24` nos documentos de junho, julho e agosto; o código
-  versionado espera `B23` para esse lote.
+- Validar o parser 12A.3 nos XLSX privados reais de janeiro a setembro; os três
+  testes de arquivo real continuam ignorados porque os originais não estão no
+  repositório. Junho-agosto aceitam receita nas linhas 23/24, mas isso ainda não
+  constitui validação documental nem autoriza corrigir os fatos pendentes.
+- Habilitar inspeção MCP nas duas versões 12B e nas quatro 13C, comparar o remoto
+  com os candidatos locais e escolher os canônicos sem importar duplicatas.
 - Confirmar commit e estratégia de hospedagem do Dashboard em produção.
 - Reconciliar schema, policies, grants e cadeia completa de migrations do
   Supabase remoto; a existência de dados publicados comprova o contrato em uso,

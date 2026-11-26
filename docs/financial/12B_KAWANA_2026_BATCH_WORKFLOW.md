@@ -46,11 +46,12 @@ Para cada documento, em sequência:
 2. consulta fatos da ETag atual; quatro fatos v2 completos tornam o item
    `already_processed`, enquanto estado parcial ou conflitante é isolado;
 3. baixa o XLSX pelo Microsoft Graph;
-4. envia o binário ao worker 12A.2 com mapping
+4. envia o binário ao worker 12A.3 com mapping
    `kawana-management-report@2`;
 5. exige HTTP 200, identidade exata, 13 abas, zero erros de fórmula, cinco
-   conciliações aprovadas e exatamente quatro fatos canônicos nas células
-   esperadas;
+   conciliações aprovadas e exatamente quatro fatos canônicos; receita, despesa
+   e resultado devem usar a mesma coluna mensal identificada pelo cabeçalho da
+   competência, receita pode estar na linha 23 ou 24 e saldo permanece em B10;
 6. somente depois dessas validações chama `finance_claim_document_v2`;
 7. chama `finance_complete_document_v2` com quatro linhas e
    `p_status=needs_review`.

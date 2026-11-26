@@ -62,6 +62,7 @@ class DeploymentTests(unittest.TestCase):
                 backup=next(Path(x) for x in ups[-1] if x.endswith('/compose.json'))
                 self.assertEqual(json.loads(backup.read_text())['services']['document-content-worker']['image'],'sha256:previous')
             if mode=='rollback_failure': self.assertIn('ROLLBACK FAILED',run.stdout)
+    @unittest.skipIf(os.name == 'nt', 'deployment shell tests require Linux')
     def test_deployment_scenarios(self):
         for mode in ('success','build_failure','preflight_failure','up_failure','smoke_failure','rollback_failure'):
             with self.subTest(mode=mode): self.run_case(mode)

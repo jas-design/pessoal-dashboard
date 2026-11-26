@@ -116,9 +116,9 @@ const requiredSheets = [
 function validExtraction(context: ReturnType<typeof workerContext>) {
   const values: Record<string, [string, string, string]> = {
     cash_available: ["70000.00", "RESUMO KWM", "B10"],
-    revenue: ["400000.00", "RECEITAS X DESPESAS KWN", "B23"],
-    expense: ["300000.00", "RECEITAS X DESPESAS KWN", "B8"],
-    net_result: ["100000.00", "RECEITAS X DESPESAS KWN", "B6"],
+    revenue: ["400000.00", "RECEITAS X DESPESAS KWN", "C23"],
+    expense: ["300000.00", "RECEITAS X DESPESAS KWN", "C8"],
+    net_result: ["100000.00", "RECEITAS X DESPESAS KWN", "C6"],
   };
   const facts = Object.entries(values).map(([metricCode, [amount, sheet, cellAddress]]) => ({
     metricCode,
@@ -145,7 +145,7 @@ function validExtraction(context: ReturnType<typeof workerContext>) {
     status: "needs_review",
     publishable: false,
     metadata: {
-      mapping: { id: "kawana-management-report", version: "2", parserVersion: "12A.2" },
+      mapping: { id: "kawana-management-report", version: "2", parserVersion: "12A.3" },
       company: { id: companyId, name: "Kawana" },
       document: {
         id: context.target.documentId,
@@ -187,7 +187,7 @@ test("inventário contém exatamente janeiro a agosto e exclui setembro", async 
   assert.equal(targets.length, 8);
   assert.deepEqual(targets.map((item: any) => item.documentId), ids);
   assert.deepEqual(targets.map((item: any) => item.periodMonth), Array.from({ length: 8 }, (_, i) => `2026-${String(i + 1).padStart(2, "0")}`));
-  assert.equal(targets.every((item: any) => item.mappingVersion === "2" && item.parserVersion === "12A.2"), true);
+  assert.equal(targets.every((item: any) => item.mappingVersion === "2" && item.parserVersion === "12A.3"), true);
   assert.doesNotMatch(source, /2026-09/);
 });
 
@@ -259,6 +259,30 @@ test("worker é validado antes do claim e gera quatro linhas pending_review", as
   assert.equal(result[0].json.rows.length, 4);
   assert.equal(result[0].json.rows.every((row: any) => row.review_status === "needs_review"), true);
   assert.equal(workflow.connections["Worker validation passed?"].main[0][0].node, "Claim validated document v2");
+});
+
+test("worker 12A.3 aceita receita na linha 24 e exige uma coluna mensal comum", async () => {
+  const { workflow } = await loadWorkflow();
+  const define = runCode(String(node(workflow, "Define approved batch inventory").parameters.jsCode), [{}])[0].json;
+  const context = workerContext(define.targets[0]);
+  const code = String(node(workflow, "Validate worker result before claim").parameters.jsCode);
+
+  const shiftedRevenue = validExtraction(context);
+  const revenue = shiftedRevenue.facts.find((fact: any) => fact.metricCode === "revenue");
+  revenue.evidence.cellAddress = "C24";
+  revenue.logicalKey = [context.target.documentId, context.catalog.sourceEtag, revenue.evidence.sheet, "C24", "revenue", context.target.periodMonth].join(":");
+  assert.equal(runCode(code, [{ statusCode: 200, body: shiftedRevenue }], {
+    "Validate downloaded original XLSX": context,
+  })[0].json.outcome, "worker_valid");
+
+  const mismatchedColumn = validExtraction(context);
+  const expense = mismatchedColumn.facts.find((fact: any) => fact.metricCode === "expense");
+  expense.evidence.cellAddress = "D8";
+  expense.logicalKey = [context.target.documentId, context.catalog.sourceEtag, expense.evidence.sheet, "D8", "expense", context.target.periodMonth].join(":");
+  const isolated = runCode(code, [{ statusCode: 200, body: mismatchedColumn }], {
+    "Validate downloaded original XLSX": context,
+  });
+  assert.equal(isolated[0].json.code, "monthly_columns_mismatch");
 });
 
 test("parser, fórmula, conciliação, origem e matemática divergentes isolam sem claim", async () => {

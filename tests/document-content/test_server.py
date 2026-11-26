@@ -19,7 +19,13 @@ class ServerTests(unittest.TestCase):
     def request(self,path,body=b'a,b\n1,2',auth=True):
         conn=http.client.HTTPConnection('127.0.0.1',self.http.server_port,timeout=10)
         headers={'Authorization':'Bearer '+server.SECRET.decode()} if auth else {}
-        conn.request('POST',path,body,headers);res=conn.getresponse();result=(res.status,json.loads(res.read()));conn.close();return result
+        conn.request('POST',path,body,headers);res=conn.getresponse();result=(res.status,json.loads(res.read()));conn.close()
+        # The response can reach the client immediately before the handler releases
+        # the concurrency lock. Synchronize successful/validation requests so the
+        # next test does not observe a transient busy response.
+        if result[0] != 429:
+            server.BUSY.acquire();server.BUSY.release()
+        return result
     def test_unauthorized(self):self.assertEqual(self.request('/extract/csv',auth=False)[0],401)
     def test_real_subprocess(self):
         status,result=self.request('/extract/csv');self.assertEqual(status,200);self.assertEqual(result['metadata']['kind'],'csv')
