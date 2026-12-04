@@ -6,6 +6,17 @@
 
 ## Entrega local — 03/12/2026
 
+- O recorte de conteúdo encontrou 41 candidatos distintos em leitura:
+  patrimônio da FSC Consolidado, contas da FSC Offshore e declarações do
+  IRPF - FSC e Tributário. Quatro posições P2 da FSC PF foram rastreadas
+  separadamente. O lote preparado usa as leases existentes e espera autorização.
+- Sem moeda explícita na amostra de DRE da Lábia, o Dashboard oferece a
+  fonte e a cobertura documental. O contrato separa posições, meses, anos
+  e acumulados, e conserva BRL, USD e a precisão exibida na origem.
+- Os seis documentos escolhidos para diagnóstico do 13C estão no limite
+  de tentativas. A causa original ficou sem comprovação. O piloto depende
+  de diagnóstico isolado e reserva auditada por ETag.
+
 - O Astro é servido em `localhost:4321`. O n8n e os workers continuam na
   Hostinger e persistem dados no Supabase sob os contratos existentes.
 - 03, 13B e 14 seguem ativos. Rota A reaproveita texto atual e Rota B

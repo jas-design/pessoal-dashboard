@@ -3,6 +3,16 @@
 Prioridade atual em `http://localhost:4321`. A publicação do frontend,
 domínio, DNS, HTTPS e Traefik ficam para uma etapa posterior.
 
+- Após autorização, instalar na ordem o
+  [avaliador](../scripts/supabase/staging/mvp-content-family-evaluator.sql) e o
+  [lote restrito](../scripts/supabase/staging/mvp-content-family-batch.sql).
+  Aplicar primeiro às fontes verificadas e às quatro ETags da FSC PF em
+  revisão. Testar repetição sem inserções e só então integrar à Rota A.
+- Para 13C, obter diagnóstico isolado dos seis originais com conferência
+  de ETag. A recuperação auditada precisa preservar os três registros
+  de tentativas e só reservar a tentativa adicional com correção comprovada.
+  Validar Spreadsheet e OCR em separado antes de qualquer ativação.
+
 1. A migration `20261201000533` já está instalada. O proprietário
    autentica no Hub, abre `/mvp-reconciliacao-local/`, seleciona o
    administrador da Kawana e confirma **Autorizar reconciliação 12A.3**.
@@ -19,8 +29,8 @@ domínio, DNS, HTTPS e Traefik ficam para uma etapa posterior.
    da liberação do responsável sobre a matriz privada de 32 fatos.
 3. Conferir em sessão local autenticada as três páginas, seus gráficos e a
    pesquisa com prévia. Separar posições patrimoniais e fatos mensais dos
-   totais oficiais. Conferir a origem das quatro posições P2 distintas da
-   FSC PF antes de autorizar lote específico em revisão. Ver a
+   totais oficiais. As quatro posições P2 distintas da FSC PF têm origem
+   conferida e aguardam lote específico em revisão. Ver a
    [consulta de triagem](../scripts/supabase/staging/mvp-local-text-candidate-preview.sql).
 4. Manter A e B no cron de cinco minutos. B está sem pendências na fila
    admitida e mantém um documento por ciclo. Aumentar o limite somente

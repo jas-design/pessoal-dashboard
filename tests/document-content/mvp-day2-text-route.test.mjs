@@ -57,6 +57,40 @@ test('Rota A registra um subtotal delimitado, protege versões e avança sem dup
     await assert.rejects(run(),/permission denied/);
     await db.exec(`set "request.jwt.claim.sub"='${other}'`);
     assert.equal((await db.query('select * from public.document_mvp_text_results')).rows.length,0);
+    await db.exec('reset role; create table public.companies(id uuid, owner_id uuid, name text); grant select on public.companies to service_role;');
+    await db.exec(await readFile('scripts/supabase/staging/mvp-content-family-evaluator.sql','utf8'));
+    await db.exec(await readFile('scripts/supabase/staging/mvp-content-family-batch.sql','utf8'));
+    const extract = (text, year=2024, month=9) => db.query(
+      'select public.document_mvp_evaluate_families($1,$2,$3) as facts',[text,year,month]
+    ).then(r=>r.rows[0].facts);
+    const usd = 'Monthly Account StatementSeptember 1, 2024 - September 30, 2024In US Dollars\nTotal Account Value:\n\n100.00';
+    assert.deepEqual(await extract(usd),[{metric:'investment_account_value',amount:100,currency:'USD',
+      year:2024,month:9,as_of:'2024-09-30',line:4,period_kind:'position'}]);
+    assert.deepEqual(await extract(usd,2024,8),[]);
+    assert.deepEqual(await extract(usd.replace('30,','31,')),[]);
+    assert.deepEqual(await extract(usd.replace('US Dollars','euros')),[]);
+    const consolidated = 'Power BI Desktop\nVisão Geral\nPortfólio Consolidado Externo por Entidade (USD)\nset/24\nPortfólio Consolidado\nPatrimônio Líquido Brasil (BRL)\n1,20 Mi\nPatrimônio Líquido OffShore (USD)\n2,10 Mi';
+    assert.deepEqual((await extract(consolidated)).map(x=>[x.currency,x.amount,x.display_unit]), [
+      ['BRL',1200000,10000],['USD',2100000,10000]
+    ]);
+    const tax = 'IMPOSTO SOBRE A RENDA - PESSOA FÍSICA\nDECLARAÇÃO DE AJUSTE ANUAL\nANO-CALENDÁRIO 2024EXERCÍCIO 2025\nIMPOSTO DEVIDO 0,00';
+    assert.deepEqual((await extract(tax,null,null)).map(x=>[x.period_kind,x.year,x.amount]),[['annual',2024,0]]);
+    assert.deepEqual(await extract(tax.replace('2025','2026'),null,null),[]);
+    const income = 'Valores em reais\n01/01/2024 - 30/09/2024\nPeríodo:\nDEMONSTRAÇÃO DO RESULTADO DO EXERCÍCIO EM 30/09/2024\n120,00\nRECEITA LIQUIDA';
+    assert.deepEqual((await extract(income)).map(x=>[x.period_kind,x.currency,x.amount]),[['cumulative','BRL',120]]);
+    assert.deepEqual(await extract(income.replace('Valores em reais','')),[]);
+    await db.query(`update public.documents set source_etag='v3',
+      metadata='{"text_ingestion":{"source_etag":"v3"}}',extracted_text=$1 where id=$2`,[usd,doc]);
+    const runFamilies = () => db.query('select public.document_mvp_process_families($1) as result',[owner]).then(r=>r.rows[0].result);
+    await db.query("insert into public.document_mvp_batch_leases values($1,now()+interval '1 hour')",[owner]);
+    await db.exec('set role service_role');
+    assert.deepEqual(await runFamilies(),{status:'busy'});
+    await db.exec('reset role; delete from public.document_mvp_batch_leases; set role service_role');
+    assert.deepEqual(await runFamilies(),{status:'ok',processed:1,candidates:1,metrics:1});
+    assert.equal((await runFamilies()).processed,0);
+    await db.exec(`reset role; set role authenticated; set "request.jwt.claim.sub"='${other}'`);
+    assert.equal((await db.query('select * from public.document_mvp_text_results')).rows.length,0);
+    await assert.rejects(runFamilies(),/permission denied/);
     await db.exec(`reset role; update public.documents set source_etag='v2'; set role authenticated;
       set "request.jwt.claim.sub"='${owner}'`);
     assert.equal((await db.query('select * from public.document_mvp_text_results')).rows.length,0);

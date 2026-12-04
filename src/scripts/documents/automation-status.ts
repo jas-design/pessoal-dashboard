@@ -11,10 +11,22 @@ const labels: Record<string, string> = {
   investment_equity_gross_subtotal: "Subtotal bruto de ações",
   taxable_income: "Rendimentos tributáveis",
   tax_withheld: "Imposto retido",
+  income_tax_due: "Imposto devido",
+  income_tax_balance_due: "Saldo de imposto a pagar",
+  tax_refund: "Imposto a restituir",
+  net_worth: "Patrimônio líquido consolidado",
+  operating_expense: "Despesas operacionais",
+  investment_account_value: "Valor da conta de investimentos",
   expense: "Despesas",
   revenue: "Receita",
   cash_available: "Saldo",
   all: "Relatório",
+};
+const periodKinds: Record<string, string> = {
+  annual: "Ano-calendário",
+  monthly: "Competência mensal",
+  cumulative: "Acumulado",
+  position: "Posição patrimonial",
 };
 const reviewReasons: Record<string, string> = {
   unsupported_layout_or_period: "Layout ou competência fora do contrato",
@@ -26,7 +38,7 @@ const reviewReasons: Record<string, string> = {
   bank_reconciliation_required: "Conciliação bancária pendente",
 };
 
-function renderHistoricalCharts(container: HTMLElement, reports: { period: string; facts: { metric: string; amount: number }[] }[], currency: Intl.NumberFormat) {
+function renderHistoricalCharts(container: HTMLElement, reports: { period: string; facts: { metric: string; amount: number; approximate?: boolean }[] }[], currency: Intl.NumberFormat) {
   const metrics = new Set(reports.flatMap(report => report.facts.map(fact => fact.metric)));
   container.replaceChildren(...Array.from(metrics, metric => {
     const chart = document.createElement("section");
@@ -50,7 +62,8 @@ function renderHistoricalCharts(container: HTMLElement, reports: { period: strin
         bar.dataset.sign = amount < 0 ? "negative" : "positive";
         track.append(bar);
       }
-      value.textContent = amount === null ? "Pendente" : currency.format(amount);
+      value.textContent = amount === null ? "Pendente" :
+        `${values[0]?.approximate ? "≈ " : ""}${currency.format(amount)}`;
       row.append(period, track, value);
       bars.append(row);
     }
@@ -79,6 +92,10 @@ export async function loadAutomationMvpStatus() {
       !positionCharts || !filters || !year || !month || !details || !categoryStatus || !categoryTable || !categoryBody) return;
   const params = new URLSearchParams(window.location.search);
   const company = params.get("company") || undefined;
+  const documentsLink = document.querySelector<HTMLAnchorElement>("[data-automation-documents-link]");
+  if (documentsLink && company) {
+    documentsLink.href = `/documentos/?${new URLSearchParams({ company, priority: "text" })}`;
+  }
   const { data, error } = await supabase.auth.getSession();
   if (error || !data.session) {
     coverage.textContent = "Entre para consultar seus documentos.";
@@ -105,7 +122,18 @@ export async function loadAutomationMvpStatus() {
         }
         for (const group of groups) {
           const row = categoryBody.insertRow();
-          for (const value of [group.year, group.category, count.format(group.count)]) row.insertCell().textContent = value;
+          row.insertCell().textContent = group.year;
+          const categoryCell = row.insertCell();
+          if (group.year === "Sem ano" || group.category === "Sem categoria") {
+            categoryCell.textContent = group.category;
+          } else {
+            const link = document.createElement("a");
+            const search = new URLSearchParams({ company, year: group.year, category: group.category });
+            link.href = `/documentos/?${search}`;
+            link.textContent = group.category;
+            categoryCell.append(link);
+          }
+          row.insertCell().textContent = count.format(group.count);
         }
         categoryTable.hidden = groups.length === 0;
         categoryStatus.textContent = groups.length ? "" : "Sem documentos para a unidade selecionada.";
@@ -119,6 +147,7 @@ export async function loadAutomationMvpStatus() {
     categoryStatus.textContent = "Selecione uma unidade para consultar as contagens.";
   }
   const currency = new Intl.NumberFormat("pt-BR", { style: "currency", currency: "BRL" });
+  const usd = new Intl.NumberFormat("pt-BR", { style: "currency", currency: "USD", currencyDisplay: "code" });
   let revision = 0;
   const addReviewYears = (rows: { period: string }[]) => {
     const years = new Set(rows.map(row => row.period.match(/\b\d{4}\b/)?.[0]).filter(Boolean));
@@ -145,13 +174,33 @@ export async function loadAutomationMvpStatus() {
           return;
         }
         addReviewYears(rows);
-        renderHistoricalCharts(positionCharts, rows.filter(row => row.periodKind === "position").map(row => ({
-          period: row.period,
-          facts: [row],
-        })), currency);
+        positionCharts.replaceChildren();
+        for (const [kind, label] of Object.entries(periodKinds)) {
+          for (const [code, formatter] of [["BRL", currency], ["USD", usd]] as const) {
+            const series = rows.filter(row => row.periodKind === kind && row.currency === code);
+            if (!series.length) continue;
+            const group = document.createElement("div");
+            const heading = document.createElement("h4");
+            heading.textContent = `${label} · ${code}`;
+            const charts = document.createElement("div");
+            charts.className = "historical-review-charts";
+            const reports = new Map<string, { period: string; facts: typeof series }>();
+            for (const row of series) {
+              const report = reports.get(row.documentId);
+              if (report) report.facts.push(row);
+              else reports.set(row.documentId, { period: row.period, facts: [row] });
+            }
+            renderHistoricalCharts(charts, [...reports.values()], formatter);
+            group.append(heading, charts);
+            positionCharts.append(group);
+          }
+        }
+        positionCharts.hidden = !positionCharts.childElementCount;
         list.replaceChildren(...rows.map(row => {
           const li = document.createElement("li");
-          li.textContent = `${labels[row.metric] ?? row.metric} · ${currency.format(row.amount)} · ${row.period} · ${row.fileName}, linha ${row.line}`;
+          const value = (row.currency === "USD" ? usd : currency).format(row.amount);
+          const kind = periodKinds[row.periodKind] ?? "Período informado";
+          li.textContent = `${labels[row.metric] ?? row.metric} · ${row.approximate ? "≈ " : ""}${value} · ${kind} ${row.period} · ${row.fileName}, linha ${row.line}`;
           return li;
         }));
         status.textContent = "Valores de origem documental, em revisão e separados dos totais oficiais.";

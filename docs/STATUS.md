@@ -6,6 +6,29 @@ Este arquivo separa evidência local, verificação remota em modo somente leitu
 e informações ainda pendentes. Nenhuma constatação abaixo autoriza deploy,
 ativação de workflow, aprovação ou publicação financeira.
 
+## Sprint de conteúdo e automação — 03/12
+
+- Amostra das fontes com texto da ETag atual: FSC Consolidado, 20 valores
+  patrimoniais arredondados (10 de 2025 e 10 de 2026); FSC Offshore, oito
+  posições em USD (três de 2025 e cinco de 2026); IRPF - FSC, oito métricas
+  fiscais (cinco de 2011 e três de 2015); Tributário, cinco métricas fiscais
+  distintas de 2025. Três cópias fiscais da mesma fonte ficaram fora da
+  contagem. Lábia mantém as DREs pesquisáveis: a amostra não comprovou
+  moeda declarada para extrair valores.
+- FSC PF: quatro posições P2 confirmadas em 31/07/2025, 30/09/2025,
+  31/03/2026 e 30/04/2026. Conferidos data, subtotal, cabeçalho,
+  linha e ETag. Nenhum indicador novo foi persistido.
+- 13C: escolhidas três ETags XLSX e três OCR. Os jobs armazenam
+  `extraction_failed` e três tentativas, sem detalhe da causa. Os históricos
+  16495, 16470, 16477, 10710, 10717 e 10666 não estão disponíveis no n8n.
+  A fila tem teto de três tentativas e nenhuma RPC de recuperação. Seleção
+  privada em `.local/mvp-content-sprint/selection.json`. Zero retries.
+- Dashboard e Financeiro abrem a pesquisa documental por unidade.
+  Documentos aceita links de ano/categoria e filtra textos P1/P2. Gráficos
+  em revisão separam BRL de USD e posição de período anual, mensal ou
+  acumulado. Totais oficiais continuam separados. As três páginas passaram
+  no HTTP local. Aceite no navegador autenticado ainda pendente.
+
 ## Entrega local do MVP — 03/12
 
 - Frontend em `http://localhost:4321`. Publicação, domínio, DNS, HTTPS e

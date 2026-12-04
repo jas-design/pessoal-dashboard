@@ -5,6 +5,14 @@ copiado para este documento.
 
 ## Sprint local — 03/12/2026
 
+- O novo avaliador local trata extratos e consolidação patrimonial, DRE com
+  moeda explícita e declarações fiscais. O lote planejado para a Rota A é
+  restrito a `service_role`, usa a trava durável existente, verifica ETag,
+  registra exceções e deduplica conteúdo. Aguarda autorização de instalação.
+- O 13C ainda exige diagnóstico isolado por documento e ETag: o histórico
+  dos seis jobs selecionados não está disponível no n8n. O contrato atual
+  não admite tentativa adicional auditada mantendo o contador original.
+
 - Astro em `localhost:4321` usa o cliente Supabase autenticado e RLS.
   A RPC de prévia instalada limita o retorno a 4.000 caracteres.
   Publicação, domínio, DNS, HTTPS e Traefik do frontend seguem suspensos.

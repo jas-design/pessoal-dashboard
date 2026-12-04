@@ -74,6 +74,7 @@ export interface DocumentPageFilters {
   source?: DocumentSourceFilter;
   search?: string;
   searchContent?: boolean;
+  priorityTextsOnly?: boolean;
   companyId?: string;
   department?: string;
   automationCategory?: string;
@@ -155,6 +156,10 @@ export async function getDocumentsPage(
   }
 
   if (filters.companyId) query = query.eq('company_id', filters.companyId);
+  if (filters.priorityTextsOnly) {
+    query = query.in('metadata->automation_mvp->>priority', ['P1', 'P2'])
+      .not('extracted_text', 'is', null).neq('extracted_text', '');
+  }
   if (filters.department) query = query.eq('department', filters.department);
   if (filters.automationCategory) {
     query = query.eq('metadata->automation_mvp->>category', filters.automationCategory);

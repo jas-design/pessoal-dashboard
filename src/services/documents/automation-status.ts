@@ -69,9 +69,11 @@ export async function getAutomationCandidates(companyId: string, year: string, m
     if (typeof fileName !== "string" || !Array.isArray(row.evidence?.facts)) return [];
     return row.evidence.facts.flatMap((fact: Record<string, unknown>) => (
       typeof fact.metric === "string" && typeof fact.amount === "number" &&
-      Number.isFinite(fact.amount) && fact.currency === "BRL" && Number.isInteger(fact.line)
-        ? [{ fileName, metric: fact.metric, amount: fact.amount, line: Number(fact.line),
-          periodKind: typeof row.evidence.period_kind === "string" ? row.evidence.period_kind : "",
+      Number.isFinite(fact.amount) && (fact.currency === "BRL" || fact.currency === "USD") && Number.isInteger(fact.line)
+        ? [{ documentId: row.document_id, fileName, metric: fact.metric, amount: fact.amount, line: Number(fact.line), currency: fact.currency,
+          approximate: typeof fact.display_unit === "number" && fact.display_unit > 1,
+          periodKind: typeof fact.period_kind === "string" ? fact.period_kind :
+            typeof row.evidence.period_kind === "string" ? row.evidence.period_kind : "",
           period: typeof fact.as_of === "string" ? fact.as_of :
             Number.isInteger(row.period_month) ? `${String(row.period_month).padStart(2, "0")}/${row.period_year}` : String(row.period_year ?? "") }]
         : []

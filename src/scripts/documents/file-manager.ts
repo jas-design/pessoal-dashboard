@@ -428,7 +428,7 @@ function createDocumentRow(item: DocumentCatalogItem) {
 }
 
 function hasActiveFilters() {
-  return ["company", "department", "year", "month", "type", "status"].some(
+  return getElement<HTMLInputElement>("[data-documents-priority-texts]")?.checked || ["company", "department", "category", "year", "month", "type", "status"].some(
     (key) => state[key as FilterKey]
   );
 }
@@ -544,6 +544,7 @@ async function loadDocumentsPage() {
       source: state.source,
       search: state.search,
       searchContent: getElement<HTMLInputElement>("[data-documents-search-content]")?.checked,
+      priorityTextsOnly: getElement<HTMLInputElement>("[data-documents-priority-texts]")?.checked,
       companyId: state.company,
       department: state.department,
       automationCategory: state.category,
@@ -974,10 +975,13 @@ function queueSearch(value: string) {
 
 function bindFilters() {
   const searchContent = getElement<HTMLInputElement>("[data-documents-search-content]");
-  searchContent?.addEventListener("change", () => {
-    state.page = 1;
-    void loadDocumentsPage();
-  });
+  const priorityTexts = getElement<HTMLInputElement>("[data-documents-priority-texts]");
+  for (const checkbox of [searchContent, priorityTexts]) {
+    checkbox?.addEventListener("change", () => {
+      state.page = 1;
+      void loadDocumentsPage();
+    });
+  }
   const searchInput = getElement<HTMLInputElement>("[data-documents-search]");
   const clearSearch = getElement<HTMLButtonElement>(
     "[data-documents-search-clear]"
@@ -1022,6 +1026,7 @@ function bindFilters() {
     if (searchTimer !== undefined) window.clearTimeout(searchTimer);
     if (searchInput) searchInput.value = "";
     if (searchContent) searchContent.checked = false;
+    if (priorityTexts) priorityTexts.checked = false;
     if (clearSearch) clearSearch.hidden = true;
 
     document
@@ -1118,6 +1123,16 @@ function bindSelection() {
 }
 
 export function loadDocumentsFileManager() {
+  const params = new URLSearchParams(window.location.search);
+  const company = params.get("company") ?? "";
+  const year = params.get("year") ?? "";
+  const month = params.get("month") ?? "";
+  if (/^[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}$/i.test(company)) state.company = company;
+  if (/^\d{4}$/.test(year)) state.year = year;
+  if (/^(?:[1-9]|1[0-2])$/.test(month)) state.month = month;
+  state.category = (params.get("category") ?? "").slice(0, 80);
+  const priority = getElement<HTMLInputElement>("[data-documents-priority-texts]");
+  if (priority) priority.checked = params.get("priority") === "text";
   bindFilters();
   bindSourceTabs();
   bindFolderTree();
