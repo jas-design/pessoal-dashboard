@@ -1,10 +1,12 @@
+import { createHash } from "node:crypto";
 import {
   getFinancialXlsxMapping,
   type FinancialXlsxMapping,
 } from "./financial-xlsx-mappings";
-import type {
-  KawanaParseResult,
-  ParserContext,
+import {
+  reviewKawanaHistoricalWorkbook,
+  type KawanaParseResult,
+  type ParserContext,
 } from "./kawana-xlsx-parser";
 
 const DEFAULT_MAX_FILE_SIZE = 25 * 1024 * 1024;
@@ -36,6 +38,12 @@ export type FinancialExtractionV1 = Omit<KawanaParseResult, "metadata"> & {
   };
 };
 
+export type FinancialHistoricalReview = Awaited<ReturnType<typeof reviewKawanaHistoricalWorkbook>> & {
+  sourceSha256: string;
+};
+
+export type FinancialWorkerResult = FinancialExtractionV1 | FinancialHistoricalReview;
+
 export type FinancialXlsxAdapterErrorCode =
   | "empty_file"
   | "file_too_large"
@@ -44,8 +52,8 @@ export type FinancialXlsxAdapterErrorCode =
   | "invalid_xlsx"
   | "unsupported_mapping";
 
-function adapterError(code: FinancialXlsxAdapterErrorCode, message: string) {
-  const error = new Error(message);
+function adapterError(code: FinancialXlsxAdapterErrorCode, message: string, cause?: unknown) {
+  const error = new Error(message, { cause });
   error.name = code;
   return error;
 }
@@ -135,8 +143,8 @@ async function runMapping(
       expectedPeriod: request.periodMonth,
       extractedAt: request.extractedAt,
     });
-  } catch {
-    throw adapterError("invalid_xlsx", "Não foi possível interpretar o arquivo XLSX recebido.");
+  } catch (cause) {
+    throw adapterError("invalid_xlsx", "Não foi possível interpretar o arquivo XLSX recebido.", cause);
   }
 }
 
@@ -170,6 +178,28 @@ export async function extractFinancialXlsx(
       },
     },
   };
+}
+
+export async function reviewFinancialHistoricalXlsx(request: FinancialXlsxExtractionRequest): Promise<FinancialHistoricalReview> {
+  validateRequest(request);
+  if (request.mapping.id !== "kawana-management-report" || request.mapping.version !== "historical-review-v1") {
+    throw adapterError("unsupported_mapping", "Layout histórico sem validação.");
+  }
+  if (!request.periodMonth || !/^20\d{2}-/.test(request.periodMonth)) {
+    throw adapterError("invalid_metadata", "A competência é obrigatória para a revisão histórica.");
+  }
+  requireText(request.company.id, "company.id");
+  requireText(request.document.id, "document.id");
+  requireText(request.document.externalFileId, "document.externalFileId");
+  const binary = request.binary instanceof ArrayBuffer ? new Uint8Array(request.binary) : request.binary;
+  try {
+    const review = await reviewKawanaHistoricalWorkbook(binary, {
+      company: request.company, document: request.document, expectedPeriod: request.periodMonth,
+    });
+    return { ...review, sourceSha256: createHash("sha256").update(binary).digest("hex") };
+  } catch (cause) {
+    throw adapterError("invalid_xlsx", "Não foi possível interpretar o XLSX histórico.", cause);
+  }
 }
 
 export { XLSX_MIME_TYPE };

@@ -27,6 +27,37 @@ class ExtractionTests(unittest.TestCase):
         book=Workbook(); book.active['A1']='=1+2'; data=io.BytesIO(); book.save(data)
         result=extract(data.getvalue(),'xlsx')
         self.assertIn('=1+2',result['text']); self.assertIn('expressions_only',result['metadata']['formula_policy'])
+    def test_xlsx_compact_evidence_preserves_cells_beyond_legacy_text_budget(self):
+        from openpyxl import Workbook
+        book = Workbook(write_only=True)
+        title = 'Receitas e despesas mensais'
+        sheet = book.create_sheet(title)
+        values = [f'valor-{row}-🙂' for row in range(1, 12001)]
+        for value in values:
+            sheet.append([value])
+        data = io.BytesIO()
+        book.save(data)
+        legacy_size = sum(len(json.dumps({
+            'at': {'sheet': title, 'cell': f'A{row}', 'type': 's'}, 'value': value,
+        }, ensure_ascii=False)) + 1 for row, value in enumerate(values, 1))
+        self.assertGreater(legacy_size, 900_000)
+        result = extract(data.getvalue(), 'xlsx')
+        self.assertEqual(result['metadata']['text_format'], 'xlsx-cell-array-v1')
+        self.assertEqual(result['metadata']['sheets'], [title])
+        self.assertEqual(result['metadata']['items'], len(values))
+        self.assertEqual(
+            [json.loads(line) for line in result['text'].splitlines()],
+            [[0, f'A{row}', 's', value] for row, value in enumerate(values, 1)],
+        )
+    def test_xlsx_retains_cell_budget(self):
+        from openpyxl import Workbook
+        book = Workbook()
+        book.active.append(['a', 'b'])
+        data = io.BytesIO()
+        book.save(data)
+        with patch('extract.MAX_CELLS', 1):
+            with self.assertRaisesRegex(ValueError, 'content_limit'):
+                extract(data.getvalue(), 'xlsx')
     def test_xls_multiple_sheets(self):
         import xlwt
         book=xlwt.Workbook(); book.add_sheet('2025').write(2,3,42); book.add_sheet('2026').write(0,0,'Olá')

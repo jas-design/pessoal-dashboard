@@ -3,12 +3,13 @@ import "../../styles/components/financial-company-select.scss";
 
 interface Props {
   targetPath?: string;
+  publishedOnly?: boolean;
 }
 
-const { targetPath = "/dashboard" } = Astro.props;
+const { targetPath = "/dashboard", publishedOnly = false } = Astro.props;
 ---
 
-<label class="financial-company-select" data-financial-company-select data-target-path={targetPath}>
+<label class="financial-company-select" data-financial-company-select data-target-path={targetPath} data-published-only={publishedOnly ? "true" : "false"}>
   <span>Empresa</span>
   <select data-financial-company aria-label="Selecionar empresa" disabled>
     <option>Carregando empresas...</option>
@@ -64,9 +65,10 @@ const { targetPath = "/dashboard" } = Astro.props;
         return;
       }
       const selectedCompany = new URLSearchParams(window.location.search).get("company") ?? "";
+      const publishedOnly = container.dataset.publishedOnly === "true";
 
       select.replaceChildren(
-        new Option("Dados legados · origem não verificada", ""),
+        new Option(publishedOnly ? "Selecione uma unidade" : "Dados legados · origem não verificada", ""),
         ...companies.map((company) => new Option(company.name, company.id))
       );
 
@@ -79,7 +81,8 @@ const { targetPath = "/dashboard" } = Astro.props;
         status.textContent = "Empresa inativa ou sem permissão para esta sessão.";
         status.dataset.tone = "error";
       } else {
-        status.textContent = "Valores legados não são atribuídos a nenhuma empresa.";
+        status.textContent = publishedOnly ? "Selecione uma unidade para consultar publicações aprovadas."
+          : "Valores legados não são atribuídos a nenhuma empresa.";
       }
 
       select.disabled = false;

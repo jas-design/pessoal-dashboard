@@ -7,7 +7,7 @@ grafo. O grafo completo é descartável e não substitui o código ou as migrati
 ## Visão geral
 
 ```text
-Browser
+Browser local (http://localhost:4321)
   -> páginas e componentes Astro
   -> scripts de interação por feature
   -> services TypeScript
@@ -24,6 +24,10 @@ O navegador usa o cliente único `src/lib/supabase/browser.ts`, configurado
 somente com variáveis públicas. Operações sensíveis devem permanecer fora do
 browser e seguir a fronteira Astro server/n8n/Supabase definida nos documentos
 de arquitetura e segurança.
+
+Dashboard e Financeiro compartilham a seção de cobertura e revisão.
+Documentos aplica os filtros de unidade, ano, mês e categoria e usa a RPC
+para prévia. A publicação do frontend fica para uma etapa posterior.
 
 ## Áreas funcionais
 

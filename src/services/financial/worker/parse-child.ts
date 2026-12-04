@@ -2,7 +2,8 @@ import { readFile } from "node:fs/promises";
 
 import {
   extractFinancialXlsx,
-  type FinancialExtractionV1,
+  reviewFinancialHistoricalXlsx,
+  type FinancialWorkerResult,
   type FinancialXlsxExtractionRequest,
 } from "../financial-xlsx-adapter";
 
@@ -21,7 +22,7 @@ const safeErrorNames = new Set([
 ]);
 
 type ParseReply =
-  | { ok: true; result: FinancialExtractionV1 }
+  | { ok: true; result: FinancialWorkerResult }
   | { ok: false; error: { name: string; message: string } };
 
 function sendReply(reply: ParseReply) {
@@ -41,10 +42,10 @@ process.once("message", async (message: ParseMessage) => {
   let reply: ParseReply;
   try {
     const binary = await readFile(message.filePath);
-    const result = await extractFinancialXlsx({
-      ...message.request,
-      binary,
-    });
+    const request = { ...message.request, binary };
+    const result = request.mapping.version === "historical-review-v1"
+      ? await reviewFinancialHistoricalXlsx(request)
+      : await extractFinancialXlsx(request);
     reply = { ok: true, result };
   } catch (error) {
     const name = error instanceof Error && safeErrorNames.has(error.name)

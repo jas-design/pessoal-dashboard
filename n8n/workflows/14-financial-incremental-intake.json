@@ -241,7 +241,7 @@
         "method": "GET",
         "url": "={{ 'https://graph.microsoft.com/v1.0/drives/' + encodeURIComponent($json.catalog.externalDriveId) + '/items/' + encodeURIComponent($json.catalog.externalFileId) + '/content' }}",
         "authentication": "predefinedCredentialType",
-        "nodeCredentialType": "microsoftOAuth2Api",
+        "nodeCredentialType": "microsoftOneDriveOAuth2Api",
         "options": {
           "response": {
             "response": {
@@ -262,7 +262,7 @@
         -240
       ],
       "credentials": {
-        "microsoftOAuth2Api": {
+        "microsoftOneDriveOAuth2Api": {
           "id": "SELECT_HOSTINGER_GRAPH_CREDENTIAL_AFTER_IMPORT",
           "name": "KAWANA_MICROSOFT_GRAPH_READ"
         }

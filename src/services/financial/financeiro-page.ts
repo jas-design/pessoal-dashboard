@@ -13,18 +13,12 @@ import {
 } from "./monthly-metrics";
 import {
   getFinancialDataMessage,
-  getReliableExpenses,
-  getReliableRevenue,
   isRealFinancialNumber,
   resolveFinancialOverview,
 } from "./financial-calculations";
 import {
   getTransactions,
-  getTransactionMonthlySummaries,
-  getTransactionMonthlySummary,
   type FinancialTransaction,
-  type TransactionMonthlyPeriodSummary,
-  type TransactionMonthlySummary,
 } from "./transactions";
 
 type FinanceiroView = "overview" | "receber" | "pagar" | "movimentacoes";
@@ -334,11 +328,8 @@ function fillTransactionCategoryFilter(transactions: FinancialTransaction[]) {
   select.value = state.transactionsCategory;
 }
 
-function updateMonthlySummary(
-  metrics: MonthlyFinancialMetrics | null,
-  transactionSummary: TransactionMonthlySummary
-) {
-  const overview = resolveFinancialOverview(metrics, transactionSummary);
+function updateMonthlySummary(metrics: MonthlyFinancialMetrics | null) {
+  const overview = resolveFinancialOverview(metrics);
   const revenue = overview.revenue;
   const expenses = overview.expenses;
 
@@ -354,17 +345,6 @@ function updateMonthlySummary(
     status.textContent = getFinancialDataMessage(metrics);
     status.dataset.state = metrics?.data_state ?? "missing";
   }
-}
-
-function createEmptyTransactionSummaries(periods: FinancialPeriod[]) {
-  return periods.map((period) => ({
-    ...period,
-    incomeTotal: null,
-    incomeCount: 0,
-    expenseTotal: null,
-    expenseCount: 0,
-    transactionCount: 0,
-  }));
 }
 
 function updateReceivablesUnavailable() {
@@ -404,21 +384,13 @@ function updatePayablesUnavailable() {
   );
 }
 
-function updateTransactionCharts(
-  periods: FinancialPeriod[],
-  summaries: TransactionMonthlyPeriodSummary[],
-  history: MonthlyFinancialMetrics[]
-) {
+function updatePublishedCharts(periods: FinancialPeriod[], history: MonthlyFinancialMetrics[]) {
   const labels = periods.map((period) => formatShortMonthYear(period.year, period.month));
   const metricsByPeriod = new Map(
     history.map((metric) => [`${metric.year}-${metric.month}`, metric])
   );
   const getPeriodMetric = (period: FinancialPeriod) =>
     metricsByPeriod.get(`${period.year}-${period.month}`) ?? null;
-  const getPeriodSummary = (period: FinancialPeriod) =>
-    summaries.find(
-      (summary) => summary.year === period.year && summary.month === period.month
-    );
   const balances = periods.map((period) => {
     const metric = history.find(
       (item) => item.year === period.year && item.month === period.month
@@ -432,16 +404,8 @@ function updateTransactionCharts(
 
     return value === null ? null : -Math.abs(value);
   });
-  const revenues = periods.map((period) => {
-    const summary = getPeriodSummary(period);
-
-    return summary ? getReliableRevenue(getPeriodMetric(period), summary) : null;
-  });
-  const expenses = periods.map((period) => {
-    const summary = getPeriodSummary(period);
-
-    return summary ? getReliableExpenses(getPeriodMetric(period), summary) : null;
-  });
+  const revenues = periods.map((period) => resolveFinancialOverview(getPeriodMetric(period)).revenue);
+  const expenses = periods.map((period) => resolveFinancialOverview(getPeriodMetric(period)).expenses);
 
   window.dispatchEvent(
     new CustomEvent("cash-flow-data", {
@@ -465,9 +429,10 @@ function updateTransactionCharts(
   );
 }
 
-function showLoadError() {
+function showLoadError(needsCompany = false) {
   setFinancialDataStatus(
-    "Nao foi possivel carregar os dados financeiros. Verifique sua sessao e as permissoes RLS."
+    needsCompany ? "Selecione uma unidade para consultar os indicadores publicados."
+      : "Não foi possível carregar os dados financeiros. Verifique sua sessão e suas permissões."
   );
   updateReceivablesUnavailable();
   updatePayablesUnavailable();
@@ -479,8 +444,8 @@ function showLoadError() {
   setValue("revenue_expense_net_profit", "Sem dados");
   setTableMessage(
     "transactions",
-    "Nao foi possivel carregar movimentacoes.",
-    "Verifique a sessao autenticada e as permissoes RLS."
+    needsCompany ? "Selecione uma unidade." : "Não foi possível carregar movimentações.",
+    needsCompany ? "As movimentações serão exibidas para a unidade selecionada." : "Verifique a sessão autenticada e suas permissões."
   );
   window.dispatchEvent(
     new CustomEvent("cash-flow-data", {
@@ -552,6 +517,10 @@ export async function loadFinanceiroPage() {
 
   try {
     const companyId = readSelectedCompany();
+    if (!companyId) {
+      showLoadError(true);
+      return;
+    }
     const periods = await getAvailableFinancialPeriods(companyId);
     const selectedPeriod = resolveAvailableFinancialPeriod(
       periods,
@@ -576,34 +545,19 @@ export async function loadFinanceiroPage() {
       companyId
     );
 
-    const [metrics, history, transactions, transactionSummary] = await Promise.all([
+    const [metrics, history, transactions] = await Promise.all([
       metricsPromise,
       historyPromise,
-      companyId
-        ? getTransactions({ companyId, startDate, endDate })
-        : Promise.resolve([]),
-      companyId
-        ? getTransactionMonthlySummary(selectedPeriod.year, selectedPeriod.month, companyId)
-        : Promise.resolve({
-            incomeTotal: null,
-            incomeCount: 0,
-            expenseTotal: null,
-            expenseCount: 0,
-            transactionCount: 0,
-          }),
+      getTransactions({ companyId, startDate, endDate }),
       loadUnavailableReceivables(selectedPeriod, companyId),
       loadUnavailablePayables(selectedPeriod, companyId),
     ]);
     const chartPeriods = history.length ? history : [selectedPeriod];
-    const transactionHistory = companyId
-      ? await getTransactionMonthlySummaries(chartPeriods, companyId)
-      : createEmptyTransactionSummaries(chartPeriods);
-
     state.transactions = transactions;
     fillTransactionCategoryFilter(transactions);
     renderTransactionsTable();
-    updateMonthlySummary(metrics, transactionSummary);
-    updateTransactionCharts(chartPeriods, transactionHistory, history);
+    updateMonthlySummary(metrics);
+    updatePublishedCharts(chartPeriods, history);
     setFinancialDataStatus(getFinancialDataMessage(metrics));
   } catch (error) {
     console.error(

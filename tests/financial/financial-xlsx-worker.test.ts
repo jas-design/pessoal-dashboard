@@ -1,4 +1,5 @@
 import assert from "node:assert/strict";
+import { createHash } from "node:crypto";
 import { existsSync } from "node:fs";
 import { mkdtemp, readFile, readdir, rm } from "node:fs/promises";
 import type { AddressInfo } from "node:net";
@@ -12,6 +13,7 @@ import {
   extractFinancialXlsx,
   XLSX_MIME_TYPE,
   type FinancialExtractionV1,
+  type FinancialHistoricalReview,
 } from "../../src/services/financial/financial-xlsx-adapter";
 import {
   createFinancialXlsxWorker,
@@ -111,6 +113,38 @@ test("healthcheck e extração HTTP autenticada retornam contrato bloqueado", as
     assert.equal(result.metadata.document.etag, "etag-test");
     assert.equal(result.metadata.mapping.version, "1");
     assert.ok(result.warnings.some((warning) => warning.code === "company_context_unverified"));
+    assert.deepEqual(await readdir(worker.tempRoot), []);
+  } finally {
+    await worker.close();
+  }
+});
+
+test("modo histórico entrega somente evidência comprovada, com hash e competência", {
+  skip: !process.env.FINANCIAL_HISTORICAL_XLSX,
+}, async () => {
+  const worker = await startWorker();
+  try {
+    const original = await readFile(process.env.FINANCIAL_HISTORICAL_XLSX!);
+    const headers = {
+      ...requestHeaders(),
+      "x-financial-mapping-version": "historical-review-v1",
+      "x-financial-external-file-id": "external-file-test",
+      "x-financial-period-month": "2025-07",
+    };
+    const response = await postWorkbook(worker.baseUrl, original, headers);
+    assert.equal(response.status, 200);
+    const result = await response.json() as FinancialHistoricalReview;
+    assert.equal(result.status, "needs_review");
+    assert.equal(result.publishable, false);
+    assert.equal(result.sourceSha256, createHash("sha256").update(original).digest("hex"));
+    assert.equal(result.sourceEtag, "etag-test");
+    assert.equal(result.period, "2025-07");
+    assert.deepEqual(result.verified.map(fact => fact.metric), ["expense", "net_result"]);
+    assert.deepEqual(result.review.map(fact => fact.metric), ["revenue", "cash_available"]);
+    const wrongPeriod = await postWorkbook(worker.baseUrl, original, { ...headers, "x-financial-period-month": "2025-08" });
+    const rejected = await wrongPeriod.json() as FinancialHistoricalReview;
+    assert.equal(rejected.verified.length, 0);
+    assert.equal(rejected.review[0]?.reason, "unsupported_layout_or_period");
     assert.deepEqual(await readdir(worker.tempRoot), []);
   } finally {
     await worker.close();

@@ -1,4 +1,5 @@
 import ExcelJS, { type Cell, type Worksheet } from "exceljs";
+import JSZip from "jszip";
 
 export const KAWANA_PARSER_VERSION = "06A.1";
 export const KAWANA_PARSER_V2_VERSION = "12A.3";
@@ -397,17 +398,22 @@ function requireCellFact(
   }
 }
 
-function requireMonthlyColumn(worksheet: Worksheet, period: string) {
+function findUniqueMonthlyColumn(worksheet: Worksheet, period: string) {
   const columns: string[] = [];
   worksheet.getRow(4).eachCell((cell, column) => {
     if (column > 2 && periodFromValue(readCell(cell).value) === period) {
       columns.push(cell.address.replace(/[0-9]+$/, ""));
     }
   });
-  if (columns.length !== 1) {
+  return columns.length === 1 ? columns[0]! : null;
+}
+
+function requireMonthlyColumn(worksheet: Worksheet, period: string) {
+  const column = findUniqueMonthlyColumn(worksheet, period);
+  if (!column) {
     throw new Error(`Competência mensal ausente ou ambígua em ${worksheet.name}: ${period}.`);
   }
-  return columns[0]!;
+  return column;
 }
 
 function parseConsolidatedCanonicalFacts(
@@ -1046,4 +1052,127 @@ export async function parseKawanaWorkbookV2(
     monthColumns: ALL_MONTH_COLUMNS,
     expenseMonthColumns: ALL_EXPENSE_MONTH_COLUMNS,
   });
+}
+
+const historicalCoverProfiles = new Map<string, readonly string[]>([
+  [normalizeSheetName("Capa Relatório2"), ["L22", "A37", "A38"]],
+]);
+
+async function historicalCoverException(workbook: ExcelJS.Workbook, input: Uint8Array, extraSheets: Worksheet[]) {
+  if (extraSheets.length === 0) return null;
+  const coverNames = extraSheets.map(sheet => normalizeSheetName(sheet.name));
+  for (const sheet of extraSheets) {
+    const allowedCells = historicalCoverProfiles.get(normalizeSheetName(sheet.name));
+    if (!allowedCells) return "unsupported_layout_or_period";
+    let textCells = 0;
+    let valid = true;
+    sheet.eachRow(row => row.eachCell(cell => {
+      // ExcelJS repeats the master value through proxies for a merged cover title.
+      if (cell.type === ExcelJS.ValueType.Merge) return;
+      const value = readCell(cell);
+      if (value.kind === "blank" && !cell.formula) return;
+      if (!allowedCells.includes(cell.address) || value.kind !== "text" || cell.formula ||
+          String(value.value).trim().length > 200) valid = false;
+      textCells++;
+    }));
+    if (!valid || textCells > 2) return "unexpected_cover_content";
+  }
+
+  // ExcelJS can discard named formulas that are not simple ranges. Check the workbook XML as well.
+  const archive = await JSZip.loadAsync(input);
+  const workbookXml = await archive.file("xl/workbook.xml")?.async("string");
+  if (!workbookXml) return "unverifiable_workbook_names";
+  const definedNames = workbookXml.match(/<(?:[\w.-]+:)?definedName\b[^>]*>/gi) ?? [];
+  const namedReferences: RegExp[] = [];
+  for (const tag of definedNames) {
+    const name = tag.match(/\sname\s*=\s*(["'])([^"']+)\1/i)?.[2];
+    if (!name || !/^[\p{L}\p{N}_.\\]+$/u.test(name) || /_x[0-9a-f]{4}_/i.test(name)) return "unverifiable_workbook_names";
+    if (/^_xlnm\.(?:Print_(?:Area|Titles)|_FilterDatabase)$/i.test(name)) continue;
+    const escaped = name.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+    namedReferences.push(new RegExp(`(?:^|[^\\p{L}\\p{N}_.\\\\])${escaped}(?![\\p{L}\\p{N}_.\\\\])`, "iu"));
+  }
+
+  let independent = true;
+  for (const sheet of workbook.worksheets) {
+    sheet.eachRow(row => row.eachCell(cell => {
+      if (!independent || !cell.formula) return;
+      const formula = normalizeSheetName(cell.formula.replace(/"(?:""|[^"])*"/g, ""));
+      if (coverNames.some(name => formula.includes(`${name}'!`) || formula.includes(`${name}!`)) ||
+          namedReferences.some(reference => reference.test(formula)) ||
+          /\b(?:indirect|evaluate|get\.cell|sheet|sheets)\s*\(|_xlnm\.|'[^']*:[^']*'!|[\w.]+\s*:\s*[\w.]+!|\[[^\]]+\]|(?:file|https?):/i.test(formula)) {
+        independent = false;
+      }
+    }));
+  }
+  return independent ? null : "unverifiable_cover_dependencies";
+}
+
+export async function reviewKawanaHistoricalWorkbook(input: Uint8Array, context: ParserContext) {
+  const period = context.expectedPeriod ?? "";
+  if (!/^20\d{2}-(0[1-9]|1[0-2])$/.test(period) || !context.company.name.trim()) {
+    throw new Error("Empresa e competência válidas são necessárias para a revisão histórica.");
+  }
+  const workbook = new ExcelJS.Workbook();
+  await workbook.xlsx.load(Uint8Array.from(input).buffer);
+  const allowed = expectedConsolidatedSheets(Number(period.slice(0, 4))).map(normalizeSheetName);
+  const names = workbook.worksheets.map(sheet => normalizeSheetName(sheet.name));
+  const extraSheets = workbook.worksheets.filter(sheet => !allowed.includes(normalizeSheetName(sheet.name)));
+  const combined = findSheet(workbook, "RECEITAS X DESPESAS KWN");
+  const revenue = findSheet(workbook, "RECEITAS KWN");
+  const expense = findSheet(workbook, "DESPESAS KWN");
+  const summary = findSheet(workbook, "RESUMO KWM");
+  const base = {
+    status: "needs_review" as const, publishable: false, period,
+    documentId: context.document.id, sourceEtag: context.document.etag,
+    parserVersion: KAWANA_PARSER_V2_VERSION,
+  };
+  if (!combined || !revenue || !expense || !summary || detectReportPeriod(workbook) !== period ||
+      new Set(names).size !== names.length) {
+    return { ...base, verified: [], review: [{ metric: "all", reason: "unsupported_layout_or_period", sources: [] }] };
+  }
+  const coverException = await historicalCoverException(workbook, input, extraSheets);
+  if (coverException) return { ...base, verified: [], review: [{ metric: "all", reason: coverException, sources: [] }] };
+
+  const combinedColumn = findUniqueMonthlyColumn(combined, period);
+  if (!combinedColumn) return { ...base, verified: [], review: [{ metric: "all", reason: "ambiguous_combined_period", sources: [combined.name] }] };
+  const revenueColumn = findUniqueMonthlyColumn(revenue, period);
+  const expenseColumn = findUniqueMonthlyColumn(expense, period);
+  const label = (sheet: Worksheet, cell: string) => normalizeSheetName(cellText(sheet, cell));
+  const amount = (sheet: Worksheet, cell: string) => {
+    const reading = readNumericCell(sheet.getCell(cell));
+    const minor = reading ? toMinorUnits(reading.value) : NaN;
+    return Number.isSafeInteger(minor) ? minor : null;
+  };
+  const address = (sheet: Worksheet, cell: string) => `${sheet.name}!${cell}`;
+  const resultCell = `${combinedColumn}6`, expenseCell = `${combinedColumn}8`;
+  const revenueDetailCell = revenueColumn ? `${revenueColumn}6` : null;
+  const expenseDetailCell = expenseColumn ? `${expenseColumn}6` : null;
+  const reportedExpense = amount(combined, expenseCell);
+  const reportedResult = amount(combined, resultCell);
+  const detailRevenue = revenueDetailCell ? amount(revenue, revenueDetailCell) : null;
+  const detailExpense = expenseDetailCell ? amount(expense, expenseDetailCell) : null;
+  const revenueRows = [20, 21, 22, 23, 24].filter(row => ["receita", "receitas"].includes(label(combined, `A${row}`)));
+  const cashRows = [10, 11].filter(row => label(summary, `A${row}`) === "total");
+  const verified: { metric: string; amountMinor: string; currency: "BRL"; source: string; checks: string[] }[] = [];
+  const review: { metric: string; reason: string; sources: string[] }[] = [];
+  const expenseMatches = label(combined, "A8") === "despesa" && reportedExpense !== null &&
+    reportedExpense < 0 && detailExpense !== null && -reportedExpense === Math.abs(detailExpense);
+  const resultMatches = expenseMatches && label(combined, "A6") === "resultado" &&
+    detailRevenue !== null && detailRevenue >= 0 && reportedResult !== null &&
+    detailRevenue + reportedExpense === reportedResult;
+  const expenseSources = [address(combined, expenseCell), address(expense, expenseDetailCell ?? "4:4")];
+  const revenueDetailSource = address(revenue, revenueDetailCell ?? "4:4");
+  const resultSources = [address(combined, resultCell), revenueDetailSource, ...expenseSources];
+  if (expenseMatches) {
+    verified.push({ metric: "expense", amountMinor: String(-reportedExpense), currency: "BRL", source: expenseSources[0]!, checks: expenseSources.slice(1) });
+  } else review.push({ metric: "expense", reason: "expense_reconciliation_missing", sources: expenseSources });
+  if (resultMatches) {
+    verified.push({ metric: "net_result", amountMinor: String(reportedResult), currency: "BRL", source: resultSources[0]!, checks: resultSources.slice(1) });
+  } else review.push({ metric: "net_result", reason: "result_reconciliation_missing", sources: resultSources });
+  const revenueSources = revenueRows.map(row => address(combined, `${combinedColumn}${row}`));
+  if (resultMatches && revenueRows.length === 1 && amount(combined, `${combinedColumn}${revenueRows[0]}`) === detailRevenue) {
+    verified.push({ metric: "revenue", amountMinor: String(detailRevenue), currency: "BRL", source: revenueSources[0]!, checks: [revenueDetailSource] });
+  } else review.push({ metric: "revenue", reason: revenueRows.length > 1 ? "ambiguous_revenue_source" : "revenue_reconciliation_missing", sources: revenueSources });
+  review.push({ metric: "cash_available", reason: "bank_reconciliation_required", sources: cashRows.map(row => address(summary, `B${row}`)) });
+  return { ...base, verified, review };
 }

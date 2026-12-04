@@ -1,0 +1,39 @@
+name: fabio-dashboard
+
+services:
+  dashboard:
+    build:
+      context: .
+    image: fabio-dashboard:${DASHBOARD_RELEASE:?informe a versao do artefato}
+    restart: unless-stopped
+    read_only: true
+    tmpfs:
+      - /tmp:size=16m,mode=1777,noexec,nosuid,nodev
+    mem_limit: 96m
+    cpus: 0.25
+    pids_limit: 32
+    cap_drop:
+      - ALL
+    security_opt:
+      - no-new-privileges:true
+    healthcheck:
+      test: [CMD, wget, -q, -O, /dev/null, 'http://127.0.0.1:8080/healthz']
+      interval: 30s
+      timeout: 3s
+      retries: 3
+    networks:
+      - proxy
+    labels:
+      traefik.enable: 'true'
+      traefik.docker.network: fabio-dashboard-proxy
+      traefik.http.routers.fabio-dashboard.rule: 'Host(`${DASHBOARD_HOST:?informe o dominio ou subdominio}`)'
+      traefik.http.routers.fabio-dashboard.entrypoints: websecure
+      traefik.http.routers.fabio-dashboard.tls: 'true'
+      traefik.http.routers.fabio-dashboard.tls.certresolver: letsencrypt
+      traefik.http.routers.fabio-dashboard.service: fabio-dashboard
+      traefik.http.services.fabio-dashboard.loadbalancer.server.port: '8080'
+
+networks:
+  proxy:
+    name: fabio-dashboard-proxy
+    driver: bridge

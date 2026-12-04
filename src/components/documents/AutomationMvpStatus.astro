@@ -1,0 +1,56 @@
+---
+import "../../styles/pages/dashboard.scss";
+---
+<section class="dashboard-automation-status" data-automation-status aria-labelledby="automation-status-title">
+  <h2 id="automation-status-title">Cobertura da automação</h2>
+  <p data-automation-coverage role="status">Carregando cobertura do catálogo…</p>
+  <p>Os gráficos financeiros usam publicações aprovadas da unidade selecionada.</p>
+  <details>
+    <summary>Documentação e próxima versão</summary>
+    <h3>Como consultar os dados</h3>
+    <p>O Dashboard funciona localmente em localhost:4321. O n8n e os workers continuam na Hostinger e os dados no Supabase. A publicação do frontend fica para uma etapa posterior.</p>
+    <p>Selecione uma unidade e uma competência para consultar os indicadores oficiais. Em Documentos, use também o filtro por categoria e a busca no conteúdo.</p>
+    <p>Os candidatos históricos mostram métricas verificadas no XLSX original, com competência e célula de origem. Eles ficam em revisão até a aprovação da competência.</p>
+    <h3>Como a automação seleciona documentos</h3>
+    <p>A automação prioriza documentos P1. P2 complementa a análise e P3 permanece no catálogo. O processamento reaproveita o texto da versão atual e confere a competência, a origem e o layout antes de registrar métricas.</p>
+    <h3>Pendências da próxima versão</h3>
+    <ul>
+      <li>Ampliar a cobertura financeira por unidade e competência.</li>
+      <li>Validar o 13C de planilhas e OCR quando houver candidatos elegíveis para piloto.</li>
+      <li>Reconciliar janeiro a agosto de 2026 após a autorização de Fabio.</li>
+      <li>Tratar os layouts históricos incompatíveis que ficaram em exceção.</li>
+    </ul>
+  </details>
+  <details data-automation-category-details>
+    <summary>Documentos por ano e categoria</summary>
+    <p data-automation-category-status role="status"></p>
+    <table data-automation-category-table hidden>
+      <thead><tr><th scope="col">Ano</th><th scope="col">Categoria</th><th scope="col">Documentos</th></tr></thead>
+      <tbody></tbody>
+    </table>
+  </details>
+  <fieldset data-automation-review-filters hidden>
+    <legend>Filtrar dados em revisão</legend>
+    <label>Ano <select data-automation-review-year><option value="">Todos</option></select></label>
+    <label>Mês <select data-automation-review-month><option value="">Todos</option>{Array.from({ length: 12 }, (_, i) => <option value={String(i + 1)}>{String(i + 1).padStart(2, "0")}</option>)}</select></label>
+  </fieldset>
+  <h3>Indicadores candidatos em revisão</h3>
+  <p data-automation-candidate-status role="status">Carregando estado da revisão…</p>
+  <div class="historical-review-charts" data-automation-position-charts hidden></div>
+  <ul data-automation-candidates hidden></ul>
+  <h3>Histórico financeiro em revisão</h3>
+  <p data-automation-historical-status role="status">Carregando relatórios históricos…</p>
+  <div class="historical-review-charts" data-automation-historical-charts hidden></div>
+  <div data-automation-historical hidden></div>
+  <a href="/documentos/">Pesquisar textos e filtrar documentos</a>
+</section>
+
+<script>
+  import { loadAutomationMvpStatus } from "../../scripts/documents/automation-status";
+
+  if (document.readyState === "loading") {
+    document.addEventListener("DOMContentLoaded", loadAutomationMvpStatus, { once: true });
+  } else {
+    void loadAutomationMvpStatus();
+  }
+</script>

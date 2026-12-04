@@ -1,10 +1,320 @@
 # Estado verificado do projeto
 
-Última revisão operacional: 2026-11-25.
+Última revisão operacional: 2026-12-03.
 
 Este arquivo separa evidência local, verificação remota em modo somente leitura
 e informações ainda pendentes. Nenhuma constatação abaixo autoriza deploy,
 ativação de workflow, aprovação ou publicação financeira.
+
+## Entrega local do MVP — 03/12
+
+- Frontend em `http://localhost:4321`. Publicação, domínio, DNS, HTTPS e
+  Traefik do frontend estão suspensos. n8n e workers seguem na Hostinger,
+  com Supabase em produção.
+- MCP confirmou 03, 13B e 14 ativos. O 14 mantém as rotas A/B e o cron
+  de cinco minutos. Os dois 13C estão inativos. A fila atual tem zero
+  pilotos elegíveis: 58 planilhas e oito OCR com tentativas esgotadas.
+- A Rota A tem 348 resultados. Há 18 posições da FSC PF em revisão
+  (10 de 2024 e oito de 2025) e 14 fatos históricos da Kawana
+  (dois de 2024 e 12 de 2025). Setembro/2026 continua oficial.
+- A triagem P2 reaproveitou 200 textos e encontrou 18 observações do subtotal
+  bruto de ações da FSC PF. Quatorze coincidem em data, métrica, moeda e valor
+  com resultados P1. Quatro são distintas (duas de 2025 e duas de 2026),
+  pendentes de revisão de origem e autorização de gravação. Nenhum novo fato gravado.
+- Dashboard e Financeiro exibem cobertura e contagem por ano/categoria,
+  além de gráficos de revisão separados por natureza. Documentos reutiliza
+  pesquisa, prévia e filtros das sete unidades. São 4.285 textos dos 4.728
+  documentos, com sete textos ainda sem unidade associada.
+- `/dashboard/`, `/financeiro/` e `/documentos/` retornaram HTTP 200 em
+  localhost. Build, check e nove testes de regressão passaram. O aceite
+  visual com sessão autenticada ficou pendente por indisponibilidade do
+  controle do navegador. A prévia e a RLS foram exercitadas nos testes SQL.
+
+## Publicação do frontend — histórico suspenso desde 03/12
+
+- Host autorizado `fabio.jasperdesign.com.br`, com registro A para
+  `187.127.38.70`. Os quatro servidores autoritativos ainda não retornam
+  registro A para esse nome. O controle do navegador não conseguiu
+  identificar a URL ativa para acessar o painel DNS.
+- A imagem `fabio-dashboard:20261202-cb354c50` permanece pronta no VPS.
+  O Compose passou na validação com o domínio definitivo. A ativação da
+  rota, o certificado e o aceite final aguardam a resolução do DNS.
+- A RPC `document_text_preview` foi instalada na migration
+  `20261203130629`. O teste sob RLS retornou até 4.000 caracteres para o
+  proprietário e zero resultados para outra conta, origem ou unidade.
+  A role anônima segue sem execução. 03, 13B e 14 confirmados ativos.
+
+## Entrega do frontend — validação anterior à publicação
+
+- A imagem `fabio-dashboard:20261202-cb354c50` está preparada no
+  `srv2004641`. O ensaio isolado confirmou Dashboard, Financeiro,
+  Documentos, Configurações e health check. A imagem roda sem privilégios.
+  O pacote foi verificado por SHA-256 e contém apenas a saída estática e
+  a configuração de publicação. `.env`, `.git`, SQL interno e as rotas
+  locais de reconciliação retornaram 404 no container de teste.
+- O Dashboard agora tem a seção **Documentação e próxima versão**.
+  Indicadores oficiais e candidatos históricos continuam em áreas próprias.
+  Sob a RLS do proprietário, a consulta verificou sete unidades, filtros
+  combinados com busca por conteúdo, setembro/2026 oficial e 14 candidatos
+  históricos. A conta de controle retornou zero registros do proprietário.
+- A prévia de até 4.000 caracteres passou no teste isolado de sessão,
+  unidade e origem. A RPC ainda aguarda a instalação na janela de entrega.
+  O domínio de publicação segue sem autorização. HTTPS e aceite em sessão
+  real no frontend ficam pendentes. O container de teste foi encerrado.
+
+## Admissão automática da Rota B — 02/12
+
+- Migration `20261202134510` aplicada. Backup privado contém a definição das
+  RPCs, as permissões anteriores e o procedimento de rollback. A RLS foi
+  preservada. Somente `service_role` recebeu `INSERT` nas quatro colunas
+  necessárias para admissão.
+- O 14 mantém a versão publicada `bc8e4f81-736e-4bf8-b16e-1d9fbd0dc4d7`.
+  A chamada com apenas o proprietário ganhou a seleção automática na RPC
+  existente. O agendamento preserva um documento por ciclo de cinco minutos.
+- A execução agendada `33380` admitiu julho/2023 automaticamente e registrou
+  a incompatibilidade sem criar candidato. Os gates em produção confirmaram
+  repetição sem nova gravação, RLS do proprietário, isolamento de outra conta
+  e bloqueio mútuo das rotas A/B durante o lease.
+- Dois ciclos atingiram o limite de oito segundos do PostgREST antes de
+  reservar documento. A migration `20261202141344` limita a consulta ao
+  catálogo às versões pré-filtradas. A seleção levou 130 ms no `EXPLAIN
+  ANALYZE` em produção, com a função anterior preservada para rollback.
+- As oito versões da Kawana foram admitidas pelo cron e concluídas. De
+  dezembro/2022 a julho/2023, os IDs por competência são `33437`, `33392`,
+  `33430`, `33386`, `33418`, `33399`, `33424` e `33380`. Todas ficaram em
+  exceção por conteúdo inesperado na capa, sem candidatos novos.
+- Estado final da Rota B: 27 versões, sete relatórios com 14 candidatos em
+  revisão, 20 exceções, zero duplicatas, pendências, leases ou interrupções.
+  Setembro/2026 permanece publicado. A seleção opera por proprietário,
+  unidade ativa e layout. A admissão de uma ETag diferente foi testada
+  localmente. Os oito casos em produção eram primeiras admissões, e as
+  filas do 13C continuam desabilitadas para produzir novos hashes.
+
+| Unidade | Documentos | Com texto | Resultados da Rota A | Candidatos da Rota B |
+| --- | ---: | ---: | ---: | ---: |
+| FSC Consolidado | 21 | 21 | 12 | 0 |
+| FSC Offshore | 458 | 445 | 0 | 0 |
+| FSC PF | 1.221 | 1.024 | 49 | 0 |
+| IRPF - FSC | 628 | 585 | 0 | 0 |
+| Kawana | 1.605 | 1.490 | 283 | 14 |
+| Lábia | 23 | 16 | 4 | 0 |
+| Tributário | 759 | 697 | 0 | 0 |
+
+## Cobertura anterior à admissão automática
+
+- Workflows 03, 13B e 14 ativos. O 14 executa as rotas A e B a cada cinco
+  minutos. B processa um documento por ciclo, com concorrência 1 e lease
+  compartilhado de quatro minutos. C permanece desligada.
+- Catálogo com 4.728 documentos ativos, 4.285 com texto e sete unidades
+  ativas. A Rota A registrou 348 resultados: 18 candidatos em revisão,
+  53 exigem original e 277 são exceções.
+- A Rota B concluiu as 19 admissões: sete relatórios geraram 14 candidatos
+  em revisão e 12 relatórios ficaram em exceção. Os ciclos `33323`, `33316`
+  e `33329` concluíram agosto–outubro/2023 com conteúdo inesperado na capa.
+  Zero documentos pendentes na fila admitida, interrupções, duplicatas ou
+  leases ativos/expirados na conferência. Duração média entre claim e gravação
+  de 3,24 s, com máximo de 5,97 s. Setembro/2026 segue publicado.
+- O Dashboard local e Documentos responderam HTTP 200. A política do
+  proprietário dá acesso a sete unidades, 4.285 documentos com texto e 14
+  candidatos históricos. Os gráficos históricos selecionam relatórios com
+  candidatos. As exceções permanecem na trilha da automação.
+- A Rota B consome a lista de admissões e descobre novas versões elegíveis
+  quando a fila está vazia. A seleção exige proveniência de um job XLSX
+  concluído pelo 13C para a mesma ETag e um layout reconhecido pelo worker.
+  A consulta somente leitura encontrou as oito versões processadas no
+  lote acima. A Rota A estava sem documentos elegíveis pendentes.
+
+## Rota B histórica publicada — 02/12
+
+- O worker `12a3-historical-cover-v4` está saudável no VPS. A regra de capa
+  verifica células de apresentação, trata mesclagens pelo valor mestre e
+  bloqueia referências da capa, nomes definidos usados em fórmulas e
+  dependências dinâmicas ou externas. Backup anterior verificado por SHA-256.
+- O lote de dez XLSX foi baixado com ETag antes e depois do download e
+  verificação de SHA-256 na RPC. Nove testes anteriores gravaram exceções
+  sem fatos. Março/2024, execução `33310`, gravou despesa e resultado como
+  candidatos, com célula de origem. Receita e saldo permanecem em revisão.
+- O Supabase confirmou RLS, repetição com zero inserções e bloqueio das
+  rotas A/B durante o mesmo lease. A versão publicada do 14 é
+  `bc8e4f81-736e-4bf8-b16e-1d9fbd0dc4d7`. B usa o cron existente e um
+  documento por ciclo. Agosto a outubro/2023 foram admitidos para expansão.
+  O primeiro ciclo agendado, `33316`, registrou setembro/2023 com capa de
+  conteúdo inesperado e zero candidatos. Os 12 candidatos anteriores e
+  setembro/2026 publicado foram confirmados após o piloto.
+
+## Piloto histórico da Rota B — 01/12
+
+- Seis originais Kawana (jul–dez/2025) validados. Para agosto–dezembro,
+  Microsoft Graph confirmou a ETag antes e depois de cada download. O
+  workflow temporário foi despublicado e arquivado.
+- Supabase registrou seis resultados no repositório existente de candidatos,
+  versão `kawana-12a3-historical-review-v1`. Cada competência tem despesa e
+  resultado conciliados, receita ambígua e saldo sem conciliação bancária.
+  A repetição manteve registros e timestamps. RLS retornou seis ao
+  proprietário e zero ao controle. Backup e rollback específicos são privados.
+- A Rota A mantém 348 registros, 03/13B/14 seguem ativos e as tabelas
+  financeiras oficiais ficaram intactas. A interface local tem uma seção
+  histórica separada dos gráficos oficiais. Build e check passaram.
+- Migration `20261201130208` instalada. As RPCs da Rota B são restritas ao
+  `service_role` e compartilham o lease do 14. O Supabase confirmou seis
+  ETags admitidas, todas processadas, 12 candidatos e fila vazia.
+- Workflow 14 (`F14inc12A3Pilot1`) atualizado em rascunho
+  `39c73031-d950-4fc4-887c-704ad96ab1bf` com B desligada. A versão publicada
+  `fec76866-34ca-4a2e-91f5-a86883d1a46b` continua operando a Rota A. 03 e
+  13B seguem ativos. Nenhuma nova execução da Rota B ou gravação de candidatos.
+- O SSH foi confirmado como `root` no `srv2004641`. O worker financeiro roda a
+  imagem `12a3-historical-review-v1` e responde HTTP 200 na rede privada do n8n,
+  com concorrência 1. Imagem anterior e Compose estão no backup privado do VPS,
+  com SHA-256 verificado.
+- Junho/2025 foi obtido diretamente na biblioteca do OneDrive, com o tamanho do
+  catálogo. O worker implantado confirmou o SHA-256 e devolveu
+  `unsupported_layout_or_period`, sem métricas. A aba `Itaú Apl Kawana` não
+  consta no contrato. Os textos das ETags atuais de janeiro a maio indicam a
+  mesma aba. As seis ETags admitidas continuam sem mudança. A execução manual
+  `32179` do rascunho não registrou resultados históricos. Rota B desabilitada.
+- Os gráficos históricos estão no build local. O hPanel acessível não lista
+  hospedagem web e as abas do Dashboard identificadas apontam para
+  `127.0.0.1`. A primeira publicação foi preparada para o VPS via Traefik.
+  A RPC de prévia ainda não foi instalada.
+- Triagem nova por inventário de abas da ETag corrente em 38 XLSX P1 ainda
+  não processados pelo parser histórico. Nenhum encaixa no contrato atual.
+  Lote privado de dez exceções da Kawana, 01–08/2024 e 11–12/2023, contém
+  `Capa Relatório2` fora do contrato. Zero novos downloads, gravações ou
+  execuções integradas nesta triagem. Rota B segue desabilitada.
+- Janeiro/2026 permanece preparado, com zero delegações ativas da Kawana.
+
+## Delegação de reconciliação — instalada em 30/11
+
+- A concessão é explícita e restrita ao administrador já vinculado
+  à Kawana. Operações gravam o autor real na trilha de revisão e mantêm Fabio
+  como proprietário dos fatos. A revogação mantém o histórico da concessão.
+- Migration `20261201000533` aplicada com backup privado da definição e ACL
+  e script privado de rollback. Supabase confirmou proprietário inalterado,
+  ACL preservada, zero concessões e zero substituições. Setembro continua
+  publicado. A interface local aguarda a concessão explícita do proprietário.
+- O original de julho/2025 foi recuperado pelo Microsoft Graph, com a mesma
+  ETag antes e depois. O XLSX passou em CRC, estrutura OOXML e proteção.
+  O parser local confirmou despesa e resultado com referências. Receita
+  ficou em revisão por duas origens e saldo por falta de conciliação
+  bancária. XLSX e evidência ficaram na pasta privada local. O workflow
+  temporário foi despublicado e arquivado. 03, 13B e 14 seguem ativos, e B
+  segue desabilitada.
+
+## Retomada com sessões autorizadas — 30/11
+
+- Os quatro fatos de janeiro, ETag, células e revisões passaram no gate.
+  O hash de janeiro foi registrado em `financial_private`; zero substituições
+  ou decisões de revisão foram gravadas. Setembro confere com o backup.
+  A página e a API existem somente em `astro dev`. A API local carrega o
+  manifesto privado após validar a sessão do Hub, confirma a propriedade
+  sob RLS e só chama a RPC em operação manual. O build não contém as rotas
+  locais nem o manifesto. O cadastro distingue a conta proprietária da
+  conta administradora delegada. A matriz privada de 32 fatos permanece candidata.
+- O host do navegador do Codex estava indisponível. O operador abriu o
+  Web Console, aguardando evidência de destino publicado e de backup. O
+  frontend candidato compilou e foi empacotado em `.local/deploy/`.
+- O modo local `--historical-review` registra evidências conciliadas de
+  despesa e resultado e separa receita ambígua e saldo sem conciliação
+  bancária. Passou em fixture de julho/2025 e bloqueou aba desconhecida.
+  O original ainda precisa passar no piloto. Nenhuma alteração nas rotas.
+
+## Finalização operacional — 30/11
+
+- Automação remota: 14 ativo somente na Rota A, com gatilho agendado
+  `29734` observado no n8n. O 03 concluiu o gatilho `29732`. O 13B segue
+  ativo. O Supabase manteve os 348 resultados duráveis. A retenção do 14
+  não conserva os detalhes do gatilho após seu término.
+- Julho/2025: a execução privada `29730` verificou identidade, ETag antes
+  e depois do download e a assinatura ZIP. O worker 12A.3 retornou
+  `422 invalid_xlsx`. O workflow temporário foi arquivado. Nenhum
+  indicador foi persistido. O texto da mesma ETag registra 13 abas e
+  mês coerente, mas desloca o rótulo TOTAL do resumo para A11, com fórmula
+  em B11, e os rótulos de receitas para A20/A21. Ambos os valores conciliam
+  no texto, sem uma origem única comprovada. A Rota B segue desabilitada.
+- Janeiro a agosto/2026 continuam sem reconciliação e sem publicação.
+  A matriz privada de 32 fatos permanece pendente da sessão do proprietário
+  e da conferência do responsável. Setembro segue publicado com receita,
+  despesa, resultado e saldo.
+- O SSH retornou `Permission denied (publickey,password)`. Sem destino
+  confirmado e backup recuperável, a RPC de prévia e o frontend aguardam.
+  A atualização da documentação interna do Dashboard foi feita localmente.
+
+## Expansão operacional — 30/11
+
+- Rota A do 14 ativa, 03 e 13B ativos. 348 resultados duráveis (332 além
+  do primeiro ciclo): 18 candidatos, 277 exceções e 53 originais pendentes.
+  Zero chaves duplicadas, leases ativos ou vencidos e erros HTTP observados
+  desde a ativação. Última gravação às 02h25 locais.
+- Zero competências reconciliadas e zero manifestos registrados. A conta
+  proprietária tem identidade de e-mail confirmada, e o formulário local
+  em `http://127.0.0.1:4321/login/` foi aberto para entrada do responsável.
+  A matriz privada única de 32 fatos segue pronta. Setembro publicado.
+- Os quatro binários históricos não estavam no workspace privado. A evidência
+  NDJSON com ETag correspondente confirma a competência e abas com conteúdo
+  fora do conjunto do 12A.3: 12/2022, 01/2023 e 01/2024 têm seis abas
+  observadas, uma inesperada em cada. 01/2025 tem 14 abas, três inesperadas.
+  Isso explica a rejeição da estrutura estrita. CRC, XML e proteção dos
+  quatro originais continuam sem verificação local.
+- O diagnóstico local preserva a causa do parser em saída privada e
+  verifica o contêiner com a biblioteca padrão. Controles distinguiram ZIP
+  inválido, XLSX íntegro e divergência de competência no parser. Check passou.
+- Dos 37 históricos, jul–dez/2025 têm as 13 assinaturas de abas e o
+  período esperado no texto. Julho é o único selecionado no manifesto
+  privado do piloto B. O catálogo tem zero candidatos elegíveis para
+  a rota financeira atual. B segue desabilitada.
+- SSH alcançou o VPS e validou a chave do host. O cliente local não ofereceu
+  chave e não encontrou agente SSH. O hPanel listou o VPS correto.
+  O backup do frontend publicado e a RPC de prévia seguem pendentes.
+
+## Encerramento operacional — 29/11
+
+- Produção recebeu as migrations `20261130022725` (fila durável),
+  `20261130023247` (correção do timeout) e `20261130023009` (supersessão 12A.3).
+- Pilotos `28847` e `28849` falharam com HTTP 500 e timeout SQL
+  `57014`. O 14 foi restaurado e sua RPC bloqueada. A correção limitou a
+  classificação aos documentos considerados e reduziu os cruzamentos de linhas.
+  Piloto `28855` gravou seis candidatos com ETag e evidência conferidas.
+  A repetição `28857` manteve seis chaves únicas. RLS mostrou seis registros
+  ao proprietário e zero ao controle. A RPC retornou `busy` sob lease.
+- Workflow 14 ativo somente na Rota A. No primeiro ciclo agendado, às
+  23h35 de 29/11, o Supabase registrou dez resultados adicionais.
+  O primeiro snapshot totalizou 16 (seis candidatos, nove exceções e um
+  original pendente). Retenção do n8n desabilitada, sem ID agendado retido.
+  Workflows 03 e 13B confirmados ativos.
+- Financeiro: zero competências reconciliadas. A sessão disponível foi
+  autenticada, mas não pertencia ao proprietário exigido pela RPC. O backup
+  privado inclui 32 fatos e setembro. A matriz privada reúne oito meses e
+  32 fatos para revisão. Setembro/2026 permaneceu idêntico.
+- Histórico: os quatro originais passaram pela checagem de ETag antes e
+  depois do download e pela conferência de tamanho e assinatura ZIP.
+  O worker retornou HTTP 422 para 12/2022 (`28862`), 01/2023 (`28863`),
+  01/2024 (`28864`) e 01/2025 (`28865`). A execução `28868` confirmou
+  `invalid_xlsx` em 12/2022. O workflow temporário foi arquivado.
+- Prévia e frontend pendentes. O acesso ao host retornou
+  `Permission denied (publickey,password)`, impedindo confirmar o backup
+  publicado exigido. A RPC de prévia segue ausente.
+
+## MVP Dia 2 — evidência de 29/11
+
+- Consulta somente leitura avaliou os 348 textos P1 com ETag atual: 18
+  subtotais brutos de ações em BRL da FSC PF (10 em 2024 e 8 em 2025), 53
+  XLSX que exigem o original e 277 exceções de texto. Os subtotais têm linha,
+  data da posição, documento e ETag no manifesto privado. Produção recebeu
+  zero novos resultados.
+- Entre os XLSX, 37 da Kawana de 2022–2025 têm as duas assinaturas textuais do
+  layout gerencial. Compatibilidade e valores dependem do original. O lote
+  de reconciliação usa os oito manifestos 12A.3 existentes e começa por janeiro.
+- Consulta remota confirmou uma competência publicada neste catálogo:
+  Kawana setembro/2026, receita, despesa, resultado e saldo. A seção local
+  de cobertura consome dados sob RLS e exibe candidatos em revisão em bloco
+  próprio. O navegador não iniciou, deixando sessão real e prévia pendentes.
+- Rota A preparada para o 14, com piloto de seis documentos, lote de até dez
+  e estado durável por documento, ETag e versão. PostgreSQL isolado validou
+  idempotência, lease e visibilidade. Revisão mensal isolada validou rollback,
+  exclusão de setembro e trilha sem duplicatas. Build e check passaram.
+- O 03 e o 13B continuam publicados. O 14 do Dia 1 continua inativo.
+  [Janelas de produção do Dia 2](financial/AUTOMATION_MVP_DAY2_AUTHORIZATION.md)
+  pendentes de autorização.
 
 ## Baseline funcional do repositório
 
@@ -49,18 +359,87 @@ ativação de workflow, aprovação ou publicação financeira.
 ### n8n, OneDrive e Supabase
 
 - MCP n8n acessível em modo leitura.
-- Inventário remoto: 16 workflows, 2 ativos e 14 inativos.
+- Inventário remoto: 16 workflows, 2 ativos e 14 inativos; 11 estão disponíveis
+  para inspeção por MCP.
 - Ativos: `03 - KAWANA - OneDrive Delta Sync v2 - Bulk Atomico` e
   `13B - KAWANA - PDF text queue`.
 - As quatro cópias 13C estavam inativas e sem execuções `new`, `running` ou
   `waiting` no momento da auditoria.
-- O workflow 03 tinha 1.346 execuções indexadas; as 200 mais recentes estavam
+- O workflow 03 tinha 1.347 execuções indexadas; as 200 mais recentes estavam
   concluídas com sucesso. A execução detalhada consultada em 25/11/2026
   confirmou OneDrive sem mudanças e commit atômico do cursor pelo Supabase.
-- Os workflows 01, 02 e 03 permitem inspeção MCP. Os outros 13 aparecem no
-  inventário, mas bloqueiam detalhes porque `Available in MCP` está desativado.
+- Os 11 workflows disponíveis incluem 01, 02, 03, as duas versões 12B, 13A,
+  13B e as quatro versões 13C. A inspeção foi somente leitura.
+- O 12B Recovery possui seis execuções manuais concluídas com sucesso; o 12B
+  Original não possui histórico. 13A, 13B e os quatro 13C não retornaram
+  execuções pelo MCP.
 - Credenciais Microsoft Drive, Supabase KAWANA e autenticação dos workers
   existem no cofre do n8n; valores não foram consultados nem registrados.
+
+### Preflight autorizado de 26/11/2026
+
+- A autorização explícita do pacote foi recebida. O preflight confirmou zero
+  execuções `new`, `running` ou `waiting` em 03, 12B, 13B, nos dois 13C canônicos
+  e nas duas versões 13C históricas. As três filas Supabase também tinham zero
+  jobs `processing` dentro da lease de dez minutos.
+- Os workers financeiro e documental estavam `healthy`, sem portas publicadas.
+  Imagens anteriores: `sha256:bee707...c39e7` e `sha256:e4a554...ddf6a`.
+- O backup recuperável dos Compose e IDs de imagem foi criado com permissão 600
+  em `/opt/fabio-automation/backups/20261126-pilot`. Os drafts/version IDs n8n
+  foram exportados de forma sanitizada para `n8n/backups/2026-11-26-pilot/`;
+  as versões nativas continuam disponíveis para restauração.
+- Baseline: 3.127 PDFs extraídos, 652 `needs_ocr`, 101 falhas PDF; 1.154 conteúdos
+  13C extraídos e 286 falhas; 10 jobs financeiros em revisão; uma linha mensal
+  publicada. Janeiro-agosto continuam com quatro fatos atuais v2 em revisão por
+  documento, sem duplicatas no ETag corrente.
+- A seleção somente leitura encontrou um único candidato de planilha e nenhum
+  PDF direto ou OCR elegível. Criar candidatos exigiria alterar documentos já
+  processados ou zerar retries, fora do escopo e contrário ao pacote.
+- O gate falhou antes do primeiro deploy. Nenhum workflow foi atualizado,
+  publicado, pausado ou executado; nenhum worker foi trocado; nenhuma linha do
+  Supabase foi gravada. O 13B permaneceu ativo e o 03 não foi alterado.
+
+### Execução autorizada e gates independentes de 26/11/2026
+
+- O backup de `/opt/fabio-automation/backups/20261126-pilot` foi reutilizado
+  após conferência dos arquivos, hashes, IDs das imagens anteriores e saúde dos
+  containers. Os drafts/version IDs nativos do n8n continuam disponíveis para
+  restauração.
+- O worker documental já correspondia byte a byte às fontes locais e não foi
+  reconstruído. O worker financeiro 12A.3 foi implantado como
+  `fabio-financial-xlsx-worker:12a3-8e6b44c296c0-r3`; ambos estão `healthy`, sem
+  portas publicadas. A imagem financeira anterior foi preservada para rollback.
+- Os 13C canônicos foram atualizados em lugar, com nomes finais e agenda de
+  cinco minutos, mas permanecem inativos e sem versão publicada. O 12B Original
+  foi atualizado em lugar para 12A.3, continua manual, bloqueado e inativo.
+- O workflow `14 - Financial incremental intake - parser 12A.3` foi instalado
+  uma única vez como `F14inc12A3Pilot1`, com 26 nós, credenciais existentes,
+  sem versão publicada e inativo. A primeira tentativa de importação foi
+  recusada antes de gravar por falta de ID; a importação corrigida foi atômica.
+- O piloto documental XLSX real executou no 13C Spreadsheet pela execução
+  `24073`. Um documento foi efetivamente tentado e o job auditável persistiu
+  `failed/content_limit`, uma tentativa, ETag corrente e execution ID. Nenhum
+  texto ou metadata parcial foi gravado; o documento original foi preservado.
+  O gate XLSX real falhou e a fila permaneceu inativa.
+- Testes diretos e isolados no worker documental passaram para CSV, XLSX, XLS,
+  PDF com texto e OCR. Os artefatos eram sintéticos e temporários, não entraram
+  no catálogo nem no Supabase. Por isso, PDF e OCR continuam sem rollout de
+  produção até passarem por pilotos reais com persistência.
+- A análise somente leitura agrupou as falhas atuais: conteúdo documental com
+  13 OCR entre 4–8 MiB e 2 OCR até 1 MiB, todos com 3 tentativas; 1 XLS até
+  1 MiB com 3 tentativas; 1 XLSX até 1 MiB com 1 tentativa e `content_limit`;
+  5 XLSX entre 1–4 MiB e 264 XLSX até 1 MiB com 3 tentativas. A fila PDF possui
+  91 falhas até 1 MiB, 9 entre 1–4 MiB e 1 entre 4–8 MiB, todas com 3 tentativas.
+- O parser financeiro 12A.3 validou os oito relatórios originais de janeiro a
+  agosto após normalizar espaços finais nos nomes das abas. Cada arquivo teve
+  13 abas e cinco reconciliações aprovadas. O teste foi isolado antes do claim;
+  nenhuma aprovação, publicação ou nova gravação financeira ocorreu.
+- A verificação final confirmou 32 fatos, oito documentos, 32 chaves únicas e
+  todos em `pending_review`; não há duplicatas. O piloto XLSX real mantém uma
+  única linha de job rastreada e zero texto persistido.
+- Estado final: workflow 03 e fila 13B ativos; 12B, 13C Spreadsheet, 13C OCR e
+  14 inativos. O 13B não foi pausado e o 03 não foi alterado. Nenhuma migration,
+  exclusão, aprovação, publicação financeira ou push foi executado.
 
 ### Baseline financeira remota
 
@@ -95,9 +474,16 @@ confere.
   filtros explícitos e RLS.
 - PR #4: parser 12A.3 e intake incremental integrados. O 12B versionado também
   foi adaptado para rejeitar acumulados e validar a coluna mensal comum.
-- O n8n remoto lista duas versões 12B e quatro versões 13C, todas inativas, mas
-  nenhuma permite inspeção detalhada por MCP. Comparação remota e piloto seguem
-  bloqueados até habilitar `Available in MCP` nessas seis versões.
+- A comparação MCP selecionou o 12B Original como canônico financeiro e os dois
+  13C `diagnostics` como canônicos documental/OCR. O 12B Recovery e as duas
+  filas 13C antigas permanecem históricos e inativos; não serão duplicados.
+- O 12B remoto e a definição local canônica agora usam o parser 12A.3 e
+  normalizam espaços finais nos nomes das abas. Os 13C diagnósticos canônicos
+  correspondem aos locais, incluindo o node `Worker returned content`, nomes
+  finais e intervalo de cinco minutos.
+- O pacote de autorização, piloto, backup e rollback está em
+  `docs/financial/AUTOMATION_PILOT_AUTHORIZATION_2026-11-26.md`. A execução
+  controlada está registrada acima; nenhum rollout amplo foi liberado.
 
 ## Problemas operacionais conhecidos
 
@@ -107,31 +493,129 @@ confere.
   comprometer a identificação correta usada pelo rate limiting.
 - O container n8n não expõe healthcheck Docker configurado.
 - Logs registraram ausência de `standardFontDataUrl` e avisos de indexação PDF;
-  a associação provável é 13A/13B, ainda sem inspeção MCP desses workflows.
+  o 13B foi inspecionado, mas o MCP não retornou histórico para associar os
+  avisos a uma execução específica.
 - O n8n registra periodicamente `Skipped invalid MCP registry entries`.
 - O workflow 13B está ativo, mas não apresentou histórico pelo MCP.
-- Nomes dos workflows 13C ainda dizem `DEPLOY WORKER FIRST`/`AGUARDA VPS`, embora
-  o worker diagnóstico já esteja saudável.
+- Os 13C canônicos já têm nomes finais, mas permanecem deliberadamente inativos:
+  o piloto XLSX real falhou por `content_limit` e PDF/OCR possuem somente
+  evidência sintética, insuficiente para rollout de produção.
 - Detalhes de execução podem conter cursores privados; não devem ser copiados
   para documentação, logs ou respostas.
 
-## Validações locais de 2026-11-25
+## Validações locais de 2026-11-26
 
 - `npm run check`: 0 erros e 5 hints já existentes;
 - `npm run build`: 11 rotas estáticas, com alerta de chunk acima de 500 kB;
 - suite financeira: 94 aprovados, 3 ignorados e nenhuma falha;
 - intake incremental: 5 aprovados e nenhuma falha;
-- 13C Node/PGlite: 2 aprovados e nenhuma falha;
-- 13C Python: 20 aprovados, 2 ignorados e nenhuma falha. Os ignorados dependem
-  do ambiente Linux de deploy e das ferramentas OCR instaladas no container;
-- suites de notificações, build estático e indicadores: 12 aprovados;
-- total da integração executada nesta sprint: 121 aprovados, 5 ignorados e
-  nenhuma falha, além das 12 validações complementares já registradas;
+- definição 13C: sintaxe, links, privacidade, erro seguro, nomes e agendas de
+  cinco minutos aprovados;
+- a fila PGlite não foi repetida porque `@electric-sql/pglite` não está instalado
+  neste checkout; os testes Python não foram repetidos porque não há interpretador
+  Python disponível no ambiente atual. Em 25/11, essas suites tiveram 2 e 20
+  aprovações, respectivamente, com 2 skips dependentes do container Linux;
 - `financial-delivery-review-readonly.sql`: executado com sucesso no Supabase
   remoto em transação somente leitura e finalizado com `rollback`.
 
 Os três testes ignorados dependem dos arquivos XLSX reais e não constituem
 aprovação documental nem funcional.
+
+## Correções locais de 27/11/2026
+
+- Execução 24073: o JSON por célula atingiu o teto interno de 900.000
+  caracteres. O formato antigo ultrapassa esse teto mesmo com registros
+  mínimos muito antes de 100.000 células. O XLSX catalogado tem 849.607 bytes.
+  O n8n descartou os dados da execução conforme a configuração de retenção.
+- A saída XLSX compacta foi implementada localmente, com coordenadas, tipos,
+  valores e mapeamento de abas preservados. Quatro testes XLSX passaram,
+  incluindo a regressão com 12.000 células, saída de 385.783 unidades UTF-16
+  e pico de alocação Python de 3.865.448 bytes. A medição com o original segue
+  pendente. O CLI instalado só executa workflows importados, e o teste por
+  arquivo não retornou o binário. Não houve importação.
+- A execução financeira 24083 forneceu as 32 linhas 12A.3 já validadas.
+  A comparação somente leitura confirmou 21 mudanças de valor e origem,
+  três só de origem, oito saldos idênticos e uma publicação de setembro.
+  Valores exatos ficaram na matriz local ignorada pelo Git.
+- Documentos ganhou busca literal paginada por conteúdo e prévia sob demanda,
+  usando os filtros existentes e a sessão Supabase. A consulta confirmou 4.284
+  documentos ativos com texto, RLS ativa e acesso à coluna por autenticados.
+  Build e type check passaram. A validação de sessão e latência segue pendente.
+- Gates, recuperação seletiva e proposta de supersessão auditada estão em
+  `docs/financial/AUTOMATION_CHANGE_AUTHORIZATION_2026-11-27.md`. Todas as
+  mudanças desta etapa são locais. As consultas remotas foram somente leitura.
+
+## Sprint de entrega funcional
+
+- Documentos pagina com desempate por ID e lista só metadados. A prévia
+  candidata retorna até 4.000 caracteres em RPC invoker sob RLS. O teste
+  PostgreSQL local cobriu duas páginas, empresa, origem, isolamento e busca
+  de valor em texto XLSX compacto. As sondas remotas somente leitura com
+  identidade autenticada simulada levaram 29–82 ms no banco e retornaram
+  zero resultados para o usuário sem acesso. Sessão real no navegador e
+  latência ponta a ponta ainda pendentes.
+- O candidato de supersessão e o rollback de instalação passaram no
+  PostgreSQL local com os 32 fatos da matriz e IDs de teste. Foram 24
+  substitutos e 24 rejeições auditadas, oito saldos mantidos, repetição
+  sem duplicatas e rollback de falha intermediária. Setembro foi preservado.
+  O manifesto privado com os IDs e ETags correntes foi preparado. A
+  restrição remota de unicidade legada e seu único consumidor foram
+  confirmados por consulta sem escrita.
+- Workflow local de download da ETag 77 preparado, inativo e sem nós de
+  escrita ou agenda. Sem conexão direta disponível para baixar o original.
+  O download via n8n requer autorização de uma execução temporária antes
+  de rodar o medidor com o binário real.
+- SQL e workflow permanecem candidatos locais. Operações, aceite, rollback
+  e autorização estão em
+  `docs/financial/AUTOMATION_CHANGE_AUTHORIZATION_2026-11-27.md`.
+
+## Sprint de entrega operacional de 29/11/2026
+
+- O workflow temporário `FabioEtag77Tmp29` foi instalado inativo e executado
+  uma vez. A credencial Microsoft existente confirmou a ETag 77 antes e
+  depois do download dos 849.607 bytes. O workflow foi arquivado pelo MCP,
+  que retornou zero execuções retidas. A cópia isolada e os auxiliares
+  temporários foram removidos.
+- O medidor no ambiente sem rede, com 768 MiB e timeout de 45 s, contou
+  18 abas e 34.004 células com conteúdo. A saída compacta requer 1.324.999
+  unidades UTF-16. O teto de 900.000 ainda gera `content_limit`, sem
+  entrega de texto parcial. O gate de deploy do worker continua pendente.
+- A consulta de produção somente leitura confirmou quatro fatos de janeiro
+  idênticos ao manifesto em versão, valor, célula e revisão, todos pendentes.
+  Janeiro tem zero publicações e setembro mantém uma. As RPCs candidatas
+  de supersessão e prévia ainda não foram instaladas.
+- A ferramenta de navegador falhou na inicialização. Permanecem pendentes
+  a sessão real de pesquisa, a prévia com a RPC instalada e a latência
+  ponta a ponta. Validações locais anteriores foram reaproveitadas.
+
+## MVP Dia 1
+
+- Dry-run de 4.727 documentos ativos. 4.720 raízes identificadas por ID de
+  pasta, 360 P1, 1.945 P2, 2.422 P3 e 4.284 com texto. Nenhum novo download
+  elegível. Há 77 candidatos com tentativas esgotadas e 12 planilhas
+  prioritárias com layout financeiro ainda indeterminado.
+- Primeiro lote privado de dez documentos com texto, sete P1 e três P2,
+  nas sete unidades e em 2015, 2019 e 2025. Sem download nem extração.
+- Implantação autorizada: seis unidades cadastradas no proprietário de
+  Kawana. As sete estão ativas e o único membership preexistente confere
+  com o backup. SQLs de classificação, claims direcionados e lease foram
+  aplicados em uma transação. Dos 4.727 ativos, 4.719 receberam o rótulo
+  persistido. Sete sem raiz e um período divergente ficaram sem rótulo.
+- Os dez IDs e ETags do lote conferem em unidade, período e prioridade.
+  Sob o papel autenticado no banco, dez textos foram encontrados pelo
+  proprietário, zero itens ficaram visíveis para a identidade sem acesso e
+  zero diferenças foram encontradas na reaplicação lógica. Setembro tem
+  uma publicação e o lote reaproveitou os textos existentes.
+- 14, 12B, 13B e os dois 13C foram atualizados como rascunho nos IDs
+  existentes. O 14 permanece inativo, com todas as rotas desabilitadas.
+  A versão publicada do 13B continua a anterior. O workflow 03 foi
+  preservado.
+- Dashboard local respondeu em `/documentos/` com filtros por unidade,
+  categoria e período e busca de conteúdo. Build e type check passaram.
+  Validação em sessão real e instalação da RPC de prévia seguem na janela
+  própria. Manifesto P1 privado: 360 itens, 348 com texto e 12 em revisão
+  de layout, zero elegíveis para nova extração.
+  Pacote: `docs/financial/AUTOMATION_MVP_DAY1_AUTHORIZATION.md`.
 
 ## Pendências reais
 
@@ -141,12 +625,13 @@ aprovação documental nem funcional.
   Computer Use estava indisponível e Playwright não está instalado.
 - Validar documentalmente as quatro métricas canônicas de janeiro antes de
   solicitar autorização específica para aprovação/publicação.
-- Validar o parser 12A.3 nos XLSX privados reais de janeiro a setembro; os três
-  testes de arquivo real continuam ignorados porque os originais não estão no
-  repositório. Junho-agosto aceitam receita nas linhas 23/24, mas isso ainda não
-  constitui validação documental nem autoriza corrigir os fatos pendentes.
-- Habilitar inspeção MCP nas duas versões 12B e nas quatro 13C, comparar o remoto
-  com os candidatos locais e escolher os canônicos sem importar duplicatas.
+- Projetar saída XLSX em partes sem alterar o teto por parte e
+  diagnosticar uma amostra representativa das falhas com tentativas esgotadas.
+- Obter pilotos reais, atuais e persistidos para PDF e OCR. Os testes sintéticos
+  confirmam o worker, mas não satisfazem os gates de produção.
+- Definir um mecanismo explícito e autorizado de recuperação para falhas na
+  mesma ETag. O contrato atual só reinicia tentativas quando chega uma nova ETag;
+  nenhuma mutation foi criada para contornar esse limite.
 - Confirmar commit e estratégia de hospedagem do Dashboard em produção.
 - Reconciliar schema, policies, grants e cadeia completa de migrations do
   Supabase remoto; a existência de dados publicados comprova o contrato em uso,
@@ -156,6 +641,6 @@ aprovação documental nem funcional.
 
 ## Limitação do Graphify
 
-O snapshot possui 1.387 nós. Ele é usado para localizar relações e arquivos;
-código, migrations e verificações autorizadas dos serviços continuam sendo as
-fontes operacionais finais.
+O Graphify foi atualizado após o piloto histórico e contém 1.843 nós.
+O grafo representa o código local. A evidência operacional está nesta
+documentação e nas verificações dos serviços.

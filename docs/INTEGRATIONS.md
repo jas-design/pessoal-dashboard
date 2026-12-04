@@ -3,6 +3,124 @@
 Estado consolidado em 2026-11-25. Nenhuma credencial ou cursor privado deve ser
 copiado para este documento.
 
+## Sprint local — 03/12/2026
+
+- Astro em `localhost:4321` usa o cliente Supabase autenticado e RLS.
+  A RPC de prévia instalada limita o retorno a 4.000 caracteres.
+  Publicação, domínio, DNS, HTTPS e Traefik do frontend seguem suspensos.
+- 03, 13B e 14 permanecem ativos na Hostinger. Rota A usa texto com ETag
+  atual e Rota B usa o worker financeiro existente. Os dois 13C aguardam
+  pilotos reais elegíveis. O escopo da recuperação continua por ETag.
+- A triagem de textos P2 reutiliza `document_mvp_evaluate_text` em leitura.
+  Não há integração com IA para os documentos deste sprint.
+
+## MVP Dia 2 — 30/11/2026
+
+- A Rota A do 14 reutiliza a classificação de `document_mvp_catalog` e textos
+  com ETag atual. Em produção na Hostinger, a fila durável registrou 348
+  resultados por versão e compartilha a trava das rotas B/C. O n8n
+  registrou o gatilho agendado `29734`. 03 e 13B seguem ativos.
+- O piloto B de julho/2025 reutilizou Microsoft Graph e o worker privado.
+  A execução `29730` verificou a ETag antes e depois do download.
+  O worker devolveu `422 invalid_xlsx`. B permanece desabilitada.
+- A revisão mensal preparada reutiliza `finance_review_decide`. Publicação
+  continua pela RPC server-side existente. As fases de reconciliação e
+  revisão aguardam suas janelas autorizadas.
+- O painel privado usa sessão e RLS para cobertura e candidatos. A RPC de
+  prévia é independente da fila e exige validação no frontend autenticado.
+
+## Rota B histórica — 01/12/2026
+
+- O worker financeiro preserva `POST /v1/extractions/xlsx`. A variante
+  `kawana-management-report@historical-review-v1` devolve evidência parcial
+  revisável com documento, ETag e SHA-256. O teste HTTP usou o original de
+  julho/2025 em ambiente local. O VPS usa `12a3-historical-review-v1`, com
+  health check HTTP 200 a partir do n8n. A porta 8787 é interna. O backup
+  da imagem anterior e do Compose tem SHA-256 verificado.
+- Workflow 14 em rascunho reutiliza as credenciais do Microsoft Graph, worker
+  e Supabase. Confere a ETag antes e depois de baixar o original e limita o
+  lease a uma versão por ciclo. Resultados de execução e binários ficam fora
+  do histórico do n8n. A versão publicada permanece com Rota A.
+- Migration `20261201130208` restringe as duas RPCs ao `service_role`.
+  O lease de B expira em quatro minutos. Uma tentativa interrompida fica
+  registrada para recuperação seletiva. A admissão exige SHA-256 da versão
+  validada e classificação P1, sem fixar unidade ou ano. Formatos sem
+  perfil reconhecido continuam em revisão de layout.
+- Para rollback do worker, manter o rascunho sem publicar e restaurar a
+  imagem anterior com a configuração original do Compose. O backup privado
+  do 14 registra a versão publicada. Para suspender a migration sem apagar
+  evidências ou admissão, revogar `EXECUTE` das duas RPCs históricas de
+  `service_role`. O processo de revisão e publicação financeira é independente.
+
+### Rota B publicada em 02/12
+
+- Worker `12a3-historical-cover-v4`, com backup recuperável no VPS. A variante
+  `Capa Relatório2` exige conteúdo de apresentação nos endereços conhecidos
+  e ausência de dependência entre a capa e as fórmulas do arquivo.
+- Workflow 14 publicado com B restrita ao cron existente. A RPC seleciona
+  uma ETag admitida por ciclo, valida o SHA-256 no resultado e registra o
+  ID da execução junto aos candidatos. A conferência da ETag usa a
+  conexão Microsoft já atribuída aos nós. Os candidatos ficam em revisão.
+
+### Admissão e manutenção da Rota B
+
+- Em produção, a RPC consome documentos admitidos por ID, ETag e SHA-256.
+  Quando a fila está vazia, o próximo ciclo pode admitir uma versão elegível.
+  A retenção do n8n continua desligada para execuções com originais. Consultar
+  a trilha do Supabase para ver execução, estado, origem e motivo de revisão.
+- `scripts/supabase/staging/mvp-route-b-auto-admission.sql` preserva a RPC
+  do workflow e usa o mesmo lock. A seleção exige um job concluído do 13C
+  para a ETag corrente, conjunto de abas reconhecido, empresa da mesma
+  conta e histórico sem fatos estruturados existentes. O worker ainda
+  valida o original. O SQL foi aplicado na migration `20261202134510`.
+- A migration `20261202141344` limita a consulta do catálogo às versões
+  candidatas do 13C, sem mudar a assinatura, o agendamento ou os grants.
+  Para reverter apenas o plano de consulta, restaurar a definição da RPC
+  guardada no backup privado anterior a essa migration.
+- As filas 13C seguem desabilitadas. Arquivos novos entram na Rota B sem
+  intervenção assim que uma execução autorizada do 13C concluir a extração
+  para a ETag corrente. A sincronização do OneDrive sozinha não fornece o
+  SHA-256 do original exigido para admissão.
+- Verificação final do lote: as oito versões foram admitidas no cron,
+  com `unexpected_cover_content` persistido e lease liberado. O ajuste
+  voltou a processar no ciclo `33418` e a fila encerrou em `33437`.
+- Para rollback da admissão automática, usar uma transação. Remover a
+  função nova `document_mvp_begin_historical(uuid,uuid,text)`, renomear
+  `document_mvp_claim_admitted_historical(uuid,uuid,text)` para o nome
+  original e revogar o novo `INSERT` de `service_role` nas quatro colunas
+  indicadas pelo SQL. Preservar a fila admitida, evidências e leases.
+
+## Primeira publicação do Dashboard
+
+- Release preparada no VPS em `/opt/fabio-dashboard/releases/20261202-cb354c50`
+  com a imagem `fabio-dashboard:20261202-cb354c50`. O teste isolado validou
+  as quatro páginas, com porta interna e UID `101:101`. O projeto aguarda
+  a resolução DNS do host autorizado `fabio.jasperdesign.com.br` para
+  receber a rota Traefik.
+- A RPC de prévia está instalada pela migration `20261203130629`. O
+  backup privado registra a ausência da função antes da aplicação. A
+  conferência sob RLS passou para proprietário, unidade e origem.
+  O teste pela URL HTTPS depende da publicação da rota.
+
+- `deploy/dashboard` contém o Dockerfile, a configuração Nginx e o Compose.
+  O contexto do artefato contém somente esses arquivos e `site/`, gerado
+  pelo build estático Astro com a URL HTTPS e a chave pública do Supabase.
+- O Nginx usa UID não privilegiado e volume interno temporário para escrita.
+  O serviço tem uma rede bridge própria e porta interna 8080. Traefik roda
+  em rede host, com redirecionamento global para `websecure` e resolver
+  `letsencrypt`. O Compose adiciona somente a rota do host confirmado.
+- O teste isolado no VPS, sem rede e sem portas publicadas, confirmou HTTP
+  200 para login, painel, documentos e financeiro, e 404 para as rotas de
+  reconciliação local e `.env`. O artefato passou na checagem de segredos
+  locais. HTTPS e sessão real aguardam o subdomínio de publicação.
+- Após autorizar a primeira publicação, apontar o DNS do subdomínio para o
+  VPS, guardar o estado anterior do DNS e o SHA-256 do artefato, definir
+  `DASHBOARD_HOST` e `DASHBOARD_RELEASE` e subir apenas o projeto
+  `fabio-dashboard`. Desativar somente esse projeto e restaurar seu DNS se
+  os testes de HTTPS, autenticação e isolamento falharem. As rotas locais
+  de reconciliação estão excluídas do artefato, e a autorização de dados
+  continua aplicada pelo Supabase.
+
 ## GitHub
 
 **Finalidade:** versionamento, revisão e automação de entrega.

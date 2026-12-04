@@ -7,7 +7,6 @@ import {
   type FinancialMetricCardDefinition,
 } from "./dashboard-metric-cards";
 import {
-  getMonthlyFinancialSummary,
   type MonthlyFinancialSummary,
 } from "./monthly-summary";
 import {
@@ -313,6 +312,13 @@ function clearFinancialDashboard(summary: MonthlyFinancialSummary | null = null)
 export async function loadFinancialDashboard() {
   try {
     const companyId = readSelectedCompany();
+    if (!companyId) {
+      renderMetricsEmptyState("Selecione uma unidade");
+      const status = document.querySelector<HTMLElement>("[data-dashboard-financial-status]");
+      if (status) status.textContent = "Selecione uma unidade para consultar dados publicados.";
+      clearFinancialDashboard();
+      return;
+    }
     const periods = await getAvailableFinancialPeriods(companyId);
     const selectedPeriod = resolveSelectedPeriod(periods);
 
@@ -323,19 +329,16 @@ export async function loadFinancialDashboard() {
       return;
     }
 
-    const [metrics, previousMetrics, history, summary] = await Promise.all([
+    const [metrics, previousMetrics, history] = await Promise.all([
       getMonthlyFinancialMetrics(selectedPeriod.year, selectedPeriod.month, companyId),
       getPreviousMonthFinancialMetrics(selectedPeriod.year, selectedPeriod.month, companyId),
       getFinancialMetricHistory(selectedPeriod.year, selectedPeriod.month, 6, companyId),
-      companyId
-        ? Promise.resolve(null)
-        : getMonthlyFinancialSummary(selectedPeriod.year, selectedPeriod.month),
     ]);
 
     if (!metrics) {
       renderMetricsEmptyState("Sem dados");
       updateDashboardStatus(null);
-      clearFinancialDashboard(summary);
+      clearFinancialDashboard();
       return;
     }
 
@@ -343,7 +346,7 @@ export async function loadFinancialDashboard() {
     updateDashboardStatus(metrics);
     updateCashFlowChart(history);
     updateMonthlyFinancialSummary(metrics);
-    updateFinancialSummarySections(summary);
+    updateFinancialSummarySections(null);
   } catch (error) {
     console.error(
       "Erro ao buscar métricas:",

@@ -127,7 +127,7 @@
   font-weight: 850;
 }
 
-.documents-search input,
+.documents-search input[type="search"],
 .documents-filter-grid select {
   min-height: 42px;
   width: 100%;
@@ -142,6 +142,12 @@
 
 .documents-search input::placeholder {
   color: var(--color-text-muted);
+}
+
+.documents-search label:has(input[type="checkbox"]) {
+  display: flex;
+  align-items: center;
+  gap: 8px;
 }
 
 .documents-search__control {
@@ -464,6 +470,13 @@
   align-items: center;
   gap: 8px;
   white-space: nowrap;
+}
+
+.documents-text-preview {
+  max-height: 16rem;
+  overflow: auto;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
 }
 
 .documents-details-dialog {

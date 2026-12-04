@@ -175,6 +175,7 @@ test("12B é manual, inativo e bloqueado por padrão", async () => {
   const code = String(node(workflow, "Define approved batch inventory").parameters.jsCode);
   const result = runCode(code, [{}]);
   assert.equal(workflow.active, false);
+  assert.equal(workflow.settings.availableInMCP, true);
   assert.equal(result[0].json.batchExecutionApproved, false);
   assert.equal(workflow.nodes.filter((item) => item.type === "n8n-nodes-base.manualTrigger").length, 1);
   assert.equal(workflow.nodes.some((item) => /scheduleTrigger|webhook/.test(item.type)), false);
@@ -269,6 +270,7 @@ test("worker 12A.3 aceita receita na linha 24 e exige uma coluna mensal comum", 
 
   const shiftedRevenue = validExtraction(context);
   const revenue = shiftedRevenue.facts.find((fact: any) => fact.metricCode === "revenue");
+  assert.ok(revenue);
   revenue.evidence.cellAddress = "C24";
   revenue.logicalKey = [context.target.documentId, context.catalog.sourceEtag, revenue.evidence.sheet, "C24", "revenue", context.target.periodMonth].join(":");
   assert.equal(runCode(code, [{ statusCode: 200, body: shiftedRevenue }], {
@@ -277,12 +279,29 @@ test("worker 12A.3 aceita receita na linha 24 e exige uma coluna mensal comum", 
 
   const mismatchedColumn = validExtraction(context);
   const expense = mismatchedColumn.facts.find((fact: any) => fact.metricCode === "expense");
+  assert.ok(expense);
   expense.evidence.cellAddress = "D8";
   expense.logicalKey = [context.target.documentId, context.catalog.sourceEtag, expense.evidence.sheet, "D8", "expense", context.target.periodMonth].join(":");
   const isolated = runCode(code, [{ statusCode: 200, body: mismatchedColumn }], {
     "Validate downloaded original XLSX": context,
   });
   assert.equal(isolated[0].json.code, "monthly_columns_mismatch");
+});
+
+test("worker normaliza espaços finais nos nomes das abas", async () => {
+  const { workflow } = await loadWorkflow();
+  const define = runCode(String(node(workflow, "Define approved batch inventory").parameters.jsCode), [{}])[0].json;
+  const context = workerContext(define.targets[0]);
+  const extraction = validExtraction(context);
+  extraction.metadata.sheets = extraction.metadata.sheets.map((sheet: string) =>
+    sheet.includes("Kawana") ? `${sheet} ` : sheet,
+  );
+  const result = runCode(
+    String(node(workflow, "Validate worker result before claim").parameters.jsCode),
+    [{ statusCode: 200, body: extraction }],
+    { "Validate downloaded original XLSX": context },
+  );
+  assert.equal(result[0].json.outcome, "worker_valid");
 });
 
 test("parser, fórmula, conciliação, origem e matemática divergentes isolam sem claim", async () => {

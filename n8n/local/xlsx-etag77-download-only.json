@@ -1,0 +1,111 @@
+{
+  "name": "TEMP - Download privado do XLSX ETag 77",
+  "active": false,
+  "settings": {
+    "executionOrder": "v1",
+    "saveDataErrorExecution": "none",
+    "saveDataSuccessExecution": "none",
+    "saveManualExecutions": false,
+    "executionTimeout": 180
+  },
+  "nodes": [
+    {
+      "id": "6a90a817-9a80-469b-9879-dbbd3aa3856f",
+      "name": "Start",
+      "type": "n8n-nodes-base.manualTrigger",
+      "typeVersion": 1,
+      "position": [0, 0],
+      "parameters": {}
+    },
+    {
+      "id": "903c8851-dd45-4d53-b6e0-15e314079d60",
+      "name": "Pin target",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [230, 0],
+      "parameters": {
+        "jsCode": "const driveId = 'SELECT_DRIVE_ID_FROM_CATALOG';\nconst itemId = 'SELECT_ITEM_ID_FROM_CATALOG';\nconst etag = 'SELECT_EXACT_ETAG_FROM_CATALOG';\nif (!/^b![a-zA-Z0-9_-]+$/.test(driveId) || !/^[a-zA-Z0-9]{20,128}$/.test(itemId) || !/^\"\\{[a-f0-9-]{36}\\},77\"$/i.test(etag)) throw new Error('Pin the approved ETag 77 target');\nreturn [{json:{driveId,itemId,etag,size:849607}}];"
+      }
+    },
+    {
+      "id": "38ee3491-0be9-4e05-ac29-21eeb224822b",
+      "name": "Read Graph metadata",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [460, 0],
+      "parameters": {
+        "url": "={{ 'https://graph.microsoft.com/v1.0/drives/' + encodeURIComponent($json.driveId) + '/items/' + encodeURIComponent($json.itemId) }}",
+        "authentication": "predefinedCredentialType",
+        "nodeCredentialType": "microsoftOneDriveOAuth2Api",
+        "options": {"timeout": 30000}
+      }
+    },
+    {
+      "id": "090414a4-be91-4526-b919-bdf38cae4c2a",
+      "name": "Validate target and URL",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [690, 0],
+      "parameters": {
+        "jsCode": "const target = $('Pin target').first().json;\nconst source = $input.first().json;\nif (source.id !== target.itemId || source.parentReference?.driveId !== target.driveId || source.eTag !== target.etag || source.size !== target.size || source.file?.mimeType !== 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet') throw new Error('Graph version or file mismatch');\nconst url = source['@microsoft.graph.downloadUrl'];\nif (typeof url !== 'string' || /[\\s\\\\]/.test(url) || !/^https:\\/\\/(?:[a-z0-9-]+\\.)*(?:sharepoint\\.com|1drv\\.com|onedrive\\.com)(?::443)?\\//i.test(url)) throw new Error('Untrusted download URL');\nreturn [{json:{url}}];"
+      }
+    },
+    {
+      "id": "7113986e-d736-4b1a-a79d-0fd3dfcf64a8",
+      "name": "Download without credentials",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [920, 0],
+      "parameters": {
+        "url": "={{ $json.url }}",
+        "options": {
+          "redirect": {"redirect": {"followRedirects": false}},
+          "response": {"response": {"responseFormat": "file", "outputPropertyName": "data"}},
+          "timeout": 60000
+        }
+      }
+    },
+    {
+      "id": "5d8d65a1-2a7f-45fb-a4dc-787615219e2d",
+      "name": "Validate binary",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [1150, 0],
+      "parameters": {
+        "jsCode": "const target = $('Pin target').first().json;\nconst data = await this.helpers.getBinaryDataBuffer(0, 'data');\nif (data.length !== target.size || data.subarray(0,4).toString('hex') !== '504b0304') throw new Error('Downloaded binary mismatch');\nreturn [{json:{bytes:data.length}}];"
+      }
+    },
+    {
+      "id": "abe63c24-09ec-4001-96a6-04b45c932b0c",
+      "name": "Recheck Graph metadata",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [1380, 0],
+      "parameters": {
+        "url": "={{ 'https://graph.microsoft.com/v1.0/drives/' + encodeURIComponent($('Pin target').first().json.driveId) + '/items/' + encodeURIComponent($('Pin target').first().json.itemId) + '?$select=id,eTag,size' }}",
+        "authentication": "predefinedCredentialType",
+        "nodeCredentialType": "microsoftOneDriveOAuth2Api",
+        "options": {"timeout": 30000}
+      }
+    },
+    {
+      "id": "92821c06-2676-4e31-b136-01eac83084d8",
+      "name": "Return verified binary",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [1610, 0],
+      "parameters": {
+        "jsCode": "const target = $('Pin target').first().json;\nconst source = $input.first().json;\nconst file = $('Download without credentials').first();\nif (source.id !== target.itemId || source.eTag !== target.etag || source.size !== target.size) throw new Error('ETag changed during download');\nreturn [{json:{bytes:$('Validate binary').first().json.bytes,etagVerified:true},binary:{data:file.binary.data}}];"
+      }
+    }
+  ],
+  "connections": {
+    "Start": {"main": [[{"node":"Pin target","type":"main","index":0}]]},
+    "Pin target": {"main": [[{"node":"Read Graph metadata","type":"main","index":0}]]},
+    "Read Graph metadata": {"main": [[{"node":"Validate target and URL","type":"main","index":0}]]},
+    "Validate target and URL": {"main": [[{"node":"Download without credentials","type":"main","index":0}]]},
+    "Download without credentials": {"main": [[{"node":"Validate binary","type":"main","index":0}]]},
+    "Validate binary": {"main": [[{"node":"Recheck Graph metadata","type":"main","index":0}]]},
+    "Recheck Graph metadata": {"main": [[{"node":"Return verified binary","type":"main","index":0}]]}
+  }
+}

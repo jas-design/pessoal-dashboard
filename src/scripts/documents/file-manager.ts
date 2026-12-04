@@ -2,14 +2,16 @@ import {
   createDocumentDownloadUrl,
   getDocumentFilterItems,
   getDocumentsPage,
+  getDocumentText,
   getOneDriveFolders,
   type DocumentCatalogItem,
   type DocumentFilterItem,
   type DocumentSourceFilter,
   type OneDriveFolder,
 } from "../../services/documents/catalog";
+import { getAccessibleFinancialCompanies } from "../../services/financial/companies";
 
-type FilterKey = "company" | "department" | "year" | "month" | "type" | "status";
+type FilterKey = "company" | "department" | "category" | "year" | "month" | "type" | "status";
 
 interface FilterOption {
   value: string;
@@ -43,8 +45,21 @@ const monthLabels: Record<string, string> = {
   "12": "Dez",
 };
 
+const categoryLabels: Record<string, string> = {
+  empresa: "Empresa",
+  consolidado: "Consolidado",
+  pessoal: "Pessoal",
+  offshore: "Offshore e investimentos",
+  "tributario pessoal": "Tributário pessoal",
+  tributario: "Tributário",
+  patrimonial: "Patrimonial",
+  administrativo: "Administrativo",
+  "a classificar": "A classificar",
+};
+
 let documents: DocumentCatalogItem[] = [];
 let filterItems: DocumentFilterItem[] = [];
+const companyLabels = new Map<string, string>();
 let folders: OneDriveFolder[] = [];
 let documentRequestId = 0;
 let searchTimer: number | undefined;
@@ -59,6 +74,7 @@ const state = {
   search: "",
   company: "",
   department: "",
+  category: "",
   year: "",
   month: "",
   type: "",
@@ -94,10 +110,18 @@ function getCompanyValue(item: DocumentCatalogItem | DocumentFilterItem) {
 
 function getCompanyLabel(item: DocumentCatalogItem | DocumentFilterItem) {
   return (
+    companyLabels.get(getCompanyValue(item)) ||
     getMetadataText(item, "company_name") ||
     getMetadataText(item, "company") ||
     getCompanyValue(item)
   );
+}
+
+function getAutomationLabel(item: DocumentCatalogItem | DocumentFilterItem, key: string) {
+  const label = item.metadata?.automation_mvp;
+  if (!label || typeof label !== "object") return "";
+  const value = (label as Record<string, unknown>)[key];
+  return typeof value === "string" || typeof value === "number" ? String(value) : "";
 }
 
 function getDepartment(item: DocumentCatalogItem | DocumentFilterItem) {
@@ -106,11 +130,11 @@ function getDepartment(item: DocumentCatalogItem | DocumentFilterItem) {
 }
 
 function getYear(item: DocumentCatalogItem | DocumentFilterItem) {
-  return item.period_year ?? getMetadataText(item, "period_year");
+  return item.period_year ?? (getAutomationLabel(item, "year") || getMetadataText(item, "period_year"));
 }
 
 function getMonth(item: DocumentCatalogItem | DocumentFilterItem) {
-  return item.period_month ?? getMetadataText(item, "period_month");
+  return item.period_month ?? (getAutomationLabel(item, "month") || getMetadataText(item, "period_month"));
 }
 
 function getPath(item: DocumentCatalogItem) {
@@ -286,6 +310,36 @@ function showDocumentDetails(item: DocumentCatalogItem) {
   );
 
   dialog.showModal();
+
+  const load = dialog.querySelector<HTMLButtonElement>("[data-documents-text-load]");
+  const status = dialog.querySelector<HTMLElement>("[data-documents-text-status]");
+  const preview = dialog.querySelector<HTMLElement>("[data-documents-text-preview]");
+  if (!load || !status || !preview) return;
+
+  status.textContent = "";
+  preview.textContent = "";
+  preview.hidden = true;
+  load.disabled = false;
+  const loadText = async () => {
+    load.disabled = true;
+    status.textContent = "Carregando texto extraído...";
+    try {
+      const { text, truncated } = await getDocumentText(item);
+      if (!dialog.open || load.onclick !== loadText) return;
+      preview.textContent = text;
+      preview.hidden = !text;
+      status.textContent = !text
+        ? "Nenhum texto extraído disponível."
+        : truncated
+          ? "Prévia dos primeiros 4.000 caracteres."
+          : "Texto extraído.";
+    } catch {
+      if (!dialog.open || load.onclick !== loadText) return;
+      status.textContent = "Não foi possível carregar o texto. Tente novamente.";
+      load.disabled = false;
+    }
+  };
+  load.onclick = loadText;
 }
 
 function showDocumentsError(message: string) {
@@ -489,8 +543,10 @@ async function loadDocumentsPage() {
       pageSize: PAGE_SIZE,
       source: state.source,
       search: state.search,
+      searchContent: getElement<HTMLInputElement>("[data-documents-search-content]")?.checked,
       companyId: state.company,
       department: state.department,
+      automationCategory: state.category,
       year: state.year,
       month: state.month,
       fileType: state.type,
@@ -544,7 +600,7 @@ function getUniqueOptions(
 }
 
 function getCompanyOptions() {
-  const options = new Map<string, string>();
+  const options = new Map(companyLabels);
 
   filterItems.forEach((item) => {
     const value = getCompanyValue(item);
@@ -585,6 +641,7 @@ function fillSelect(key: FilterKey, options: FilterOption[]) {
 function fillFilters() {
   fillSelect("company", getCompanyOptions());
   fillSelect("department", toOptions(getUniqueOptions(getDepartment)));
+  fillSelect("category", toOptions(getUniqueOptions(item => getAutomationLabel(item, "category")), categoryLabels));
   fillSelect(
     "year",
     toOptions(
@@ -606,7 +663,13 @@ function fillFilters() {
 
 async function loadFilterOptions() {
   try {
-    filterItems = await getDocumentFilterItems();
+    const [items, companies] = await Promise.all([
+      getDocumentFilterItems(),
+      getAccessibleFinancialCompanies(),
+    ]);
+    filterItems = items;
+    companyLabels.clear();
+    companies.forEach(company => companyLabels.set(company.id, company.name));
     fillFilters();
   } catch (error) {
     console.error(error);
@@ -910,6 +973,11 @@ function queueSearch(value: string) {
 }
 
 function bindFilters() {
+  const searchContent = getElement<HTMLInputElement>("[data-documents-search-content]");
+  searchContent?.addEventListener("change", () => {
+    state.page = 1;
+    void loadDocumentsPage();
+  });
   const searchInput = getElement<HTMLInputElement>("[data-documents-search]");
   const clearSearch = getElement<HTMLButtonElement>(
     "[data-documents-search-clear]"
@@ -953,6 +1021,7 @@ function bindFilters() {
   )?.addEventListener("click", () => {
     if (searchTimer !== undefined) window.clearTimeout(searchTimer);
     if (searchInput) searchInput.value = "";
+    if (searchContent) searchContent.checked = false;
     if (clearSearch) clearSearch.hidden = true;
 
     document
@@ -964,6 +1033,7 @@ function bindFilters() {
     state.search = "";
     state.company = "";
     state.department = "";
+    state.category = "";
     state.year = "";
     state.month = "";
     state.type = "";

@@ -265,13 +265,13 @@
           "interval": [
             {
               "field": "minutes",
-              "minutesInterval": 1
+              "minutesInterval": 5
             }
           ]
         }
       },
       "id": "7c8f7e21-a73b-4c8f-a836-02118a37faa5",
-      "name": "Every minute",
+      "name": "Every 5 minutes",
       "type": "n8n-nodes-base.scheduleTrigger",
       "typeVersion": 1.2,
       "position": [
@@ -558,7 +558,7 @@
         ]
       ]
     },
-    "Every minute": {
+    "Every 5 minutes": {
       "main": [
         [
           {
@@ -608,8 +608,8 @@
     "saveManualExecutions": false,
     "callerPolicy": "workflowsFromSameOwner",
     "executionTimeout": 300,
-    "availableInMCP": false
+    "availableInMCP": true
   },
-  "name": "13C - KAWANA - spreadsheet content queue (DEPLOY WORKER FIRST)",
+  "name": "13C - KAWANA - Spreadsheet content queue v1 (inactive)",
   "active": false
 }

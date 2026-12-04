@@ -6,6 +6,7 @@
       <input
         id="documents-search-input"
         type="search"
+        maxlength="120"
         placeholder="Buscar por nome de arquivo, pasta ou departamento..."
         data-documents-search
       />
@@ -13,11 +14,15 @@
         ×
       </button>
     </div>
+    <label>
+      <input type="checkbox" data-documents-search-content />
+      Buscar no texto extraído (mínimo de 3 caracteres)
+    </label>
   </div>
 
   <div class="documents-filter-grid">
     <label>
-      Empresa
+      Unidade
       <select data-documents-filter="company">
         <option value="">Todas</option>
       </select>
@@ -26,6 +31,13 @@
     <label>
       Área/Departamento
       <select data-documents-filter="department">
+        <option value="">Todas</option>
+      </select>
+    </label>
+
+    <label>
+      Categoria do catálogo
+      <select data-documents-filter="category">
         <option value="">Todas</option>
       </select>
     </label>

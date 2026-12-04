@@ -73,8 +73,10 @@ export interface DocumentPageFilters {
   pageSize?: number;
   source?: DocumentSourceFilter;
   search?: string;
+  searchContent?: boolean;
   companyId?: string;
   department?: string;
+  automationCategory?: string;
   year?: string;
   month?: string;
   fileType?: string;
@@ -123,6 +125,7 @@ export async function getDocumentsPage(
     .select(documentColumns, { count: 'exact' })
     .eq('is_deleted', false)
     .order('created_at', { ascending: false })
+    .order('id', { ascending: false })
     .range(from, from + pageSize - 1);
 
   if (filters.source === 'onedrive') {
@@ -138,17 +141,30 @@ export async function getDocumentsPage(
   }
 
   if (filters.search?.trim()) {
-    const search = escapePostgrestSearch(filters.search.trim());
-    const pattern = `%${search}%`;
-    query = query.or(
-      `file_name.ilike."${pattern}",source_path.ilike."${pattern}",department.ilike."${pattern}"`
-    );
+    const term = filters.search.trim().slice(0, 120);
+    if (filters.searchContent) {
+      if (term.length < 3) return { items: [], total: 0, page, pageSize };
+      const literal = term.replace(/[\\%_*]/g, (character) => `\\${character}`);
+      query = query.ilike('extracted_text', `%${literal}%`);
+    } else {
+      const pattern = `%${escapePostgrestSearch(term)}%`;
+      query = query.or(
+        `file_name.ilike."${pattern}",source_path.ilike."${pattern}",department.ilike."${pattern}"`
+      );
+    }
   }
 
   if (filters.companyId) query = query.eq('company_id', filters.companyId);
   if (filters.department) query = query.eq('department', filters.department);
-  if (filters.year) query = query.eq('period_year', Number(filters.year));
-  if (filters.month) query = query.eq('period_month', Number(filters.month));
+  if (filters.automationCategory) {
+    query = query.eq('metadata->automation_mvp->>category', filters.automationCategory);
+  }
+  if (filters.year && /^\d{4}$/.test(filters.year)) {
+    query = query.or(`period_year.eq.${filters.year},and(period_year.is.null,metadata->automation_mvp->>year.eq.${filters.year})`);
+  }
+  if (filters.month && /^(?:[1-9]|1[0-2])$/.test(filters.month)) {
+    query = query.or(`period_month.eq.${filters.month},and(period_month.is.null,metadata->automation_mvp->>month.eq.${filters.month})`);
+  }
   if (filters.processingStatus) {
     query = query.eq('processing_status', filters.processingStatus);
   }
@@ -200,6 +216,16 @@ export async function getDocumentsPage(
     page,
     pageSize,
   };
+}
+
+export async function getDocumentText(item: DocumentCatalogItem) {
+  const { data, error } = await supabase
+    .rpc('document_text_preview', {
+      p_id: item.id, p_company_id: item.company_id, p_source: item.source,
+    })
+    .maybeSingle<{ excerpt: string | null; truncated: boolean | null }>();
+  if (error) throw new Error('Não foi possível carregar o texto extraído.');
+  return { text: data?.excerpt ?? '', truncated: data?.truncated === true };
 }
 
 export async function getOneDriveFolders(): Promise<OneDriveFolder[]> {

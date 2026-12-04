@@ -44,8 +44,12 @@ def extract(data, kind):
         if value is None or value == '':
             return
         count += 1
-        line = json.dumps({'at': location, 'value': value}, ensure_ascii=False, default=str)
-        length += len(line) + 1
+        if kind == 'xlsx':
+            line = json.dumps([*location, value], ensure_ascii=False, default=str, separators=(',', ':'))
+            length += len(line.encode('utf-16-le')) // 2 + bool(lines)
+        else:
+            line = json.dumps({'at': location, 'value': value}, ensure_ascii=False, default=str)
+            length += len(line) + 1
         if count > MAX_CELLS or length > MAX_TEXT:
             raise ValueError('content_limit')
         lines.append(line)
@@ -66,14 +70,19 @@ def extract(data, kind):
             if len(book.worksheets) > MAX_SHEETS:
                 raise ValueError('sheet_limit')
             metadata['sheets'] = book.sheetnames
+            metadata['text_format'] = 'xlsx-cell-array-v1'
             metadata['formula_policy'] = 'expressions_only_not_calculated'
-            for sheet in book:
+            for sheet_index, sheet in enumerate(book):
                 if (sheet.max_row or 0) > MAX_ROWS or (sheet.max_column or 0) > MAX_COLUMNS:
                     raise ValueError('sheet_dimensions_limit')
-                for row in sheet.iter_rows():
+                # Dimension hints can omit populated cells. Enforce limits during the scan too.
+                sheet.reset_dimensions()
+                for row_number, row in enumerate(sheet.iter_rows(), 1):
+                    if row_number > MAX_ROWS or len(row) > MAX_COLUMNS:
+                        raise ValueError('sheet_dimensions_limit')
                     for cell in row:
                         if cell.value is not None:
-                            add({'sheet': sheet.title, 'cell': cell.coordinate, 'type': cell.data_type}, cell.value)
+                            add((sheet_index, cell.coordinate, cell.data_type), cell.value)
         finally:
             book.close()
     elif kind == 'xls':

@@ -12,11 +12,76 @@ import {
   type FinancialXlsxBinary,
 } from "../../src/services/financial/financial-xlsx-adapter";
 import { listFinancialXlsxMappings } from "../../src/services/financial/financial-xlsx-mappings";
-import { parseKawanaWorkbook, parseKawanaWorkbookV2 } from "../../src/services/financial/kawana-xlsx-parser";
+import { parseKawanaWorkbook, parseKawanaWorkbookV2, reviewKawanaHistoricalWorkbook } from "../../src/services/financial/kawana-xlsx-parser";
 import { prepareFinancialReviewPersistence } from "../../src/services/financial/financial-review-persistence";
 
 const SUMMARY_MONTH_COLUMNS = ["C", "D", "E", "F", "G", "H", "I", "J", "K"] as const;
 const EXPENSE_MONTH_COLUMNS = ["D", "F", "H", "J", "L", "N", "P", "R", "T"] as const;
+
+test("revisão histórica separa despesas e resultado conciliados de receita ambígua e saldo sem conciliação", async () => {
+  const book = new ExcelJS.Workbook();
+  const summary = book.addWorksheet("RESUMO KWM");
+  summary.getCell("A2").value = "31/07/2025";
+  summary.getCell("A11").value = "TOTAL";
+  summary.getCell("B11").value = { formula: "SUM(B5:B10)" };
+  const combined = book.addWorksheet("RECEITAS X DESPESAS KWN");
+  const income = book.addWorksheet("RECEITAS KWN");
+  const expense = book.addWorksheet("DESPESAS KWN");
+  for (const sheet of [combined, income, expense]) sheet.getCell("C4").value = "2025-07";
+  combined.getCell("A6").value = "Resultado";
+  combined.getCell("C6").value = 70;
+  combined.getCell("A8").value = "Despesa";
+  combined.getCell("C8").value = -30;
+  combined.getCell("A20").value = "Receita";
+  combined.getCell("A21").value = "Receitas";
+  combined.getCell("C20").value = 100;
+  combined.getCell("C21").value = 100;
+  income.getCell("C6").value = 100;
+  expense.getCell("C6").value = 30;
+  const analyze = async () => reviewKawanaHistoricalWorkbook(
+    new Uint8Array(await book.xlsx.writeBuffer()), {
+      company: { id: null, name: "Kawana" },
+      document: { id: null, fileName: "controle.xlsx", etag: "e1" },
+      expectedPeriod: "2025-07",
+    }
+  );
+  const result = await analyze();
+  assert.equal(result.publishable, false);
+  assert.deepEqual(result.verified.map(metric => metric.metric), ["expense", "net_result"]);
+  assert.deepEqual(result.review.map(metric => metric.reason), ["ambiguous_revenue_source", "bank_reconciliation_required"]);
+  const cover = book.addWorksheet("Capa Relatório2");
+  cover.mergeCells("L22:P23");
+  cover.mergeCells("A38:F38");
+  cover.getCell("L22").value = "Relatório gerencial";
+  cover.getCell("A38").value = "Julho de 2025";
+  assert.deepEqual(await analyze(), result);
+  combined.getCell("C6").value = { formula: "'Capa Relatório2'!L22", result: 70 };
+  assert.equal((await analyze()).verified.length, 0);
+  combined.getCell("C6").value = { formula: 'INDIRECT("A1")', result: 70 };
+  assert.equal((await analyze()).verified.length, 0);
+  combined.getCell("C6").value = 70;
+  cover.getCell("A38").value = 2025;
+  assert.equal((await analyze()).verified.length, 0);
+  cover.getCell("A38").value = "Julho de 2025";
+  book.definedNames.add("'Capa Relatório2'!$L$22", "OrigemFinanceira");
+  assert.deepEqual(await analyze(), result);
+  combined.getCell("C6").value = { formula: "OrigemFinanceira+0", result: 70 };
+  assert.equal((await analyze()).verified.length, 0);
+  combined.getCell("C6").value = 70;
+  book.removeWorksheet(cover.id);
+  combined.getCell("A21").value = null;
+  assert.deepEqual((await analyze()).verified.map(metric => metric.metric), ["expense", "net_result", "revenue"]);
+  combined.getCell("A21").value = "Receitas";
+  income.getCell("D4").value = "2025-07";
+  const duplicatedIncomePeriod = await analyze();
+  assert.deepEqual(duplicatedIncomePeriod.verified.map(metric => metric.metric), ["expense"]);
+  assert.equal(duplicatedIncomePeriod.review.find(metric => metric.metric === "net_result")?.reason,
+    "result_reconciliation_missing");
+  book.addWorksheet("Totais alternativos").getCell("A1").value = 1;
+  const unknownSheet = await analyze();
+  assert.equal(unknownSheet.verified.length, 0);
+  assert.equal(unknownSheet.review[0]?.reason, "unsupported_layout_or_period");
+});
 
 const SHEETS = [
   "CAPA", "Resumo", "Fluxo de Caixa 2026", "ATIVO X PASSIVO KWN",

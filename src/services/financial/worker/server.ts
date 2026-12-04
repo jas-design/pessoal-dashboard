@@ -7,7 +7,7 @@ import { join } from "node:path";
 import { fileURLToPath } from "node:url";
 
 import type {
-  FinancialExtractionV1,
+  FinancialWorkerResult,
   FinancialXlsxExtractionRequest,
 } from "../financial-xlsx-adapter";
 
@@ -28,7 +28,7 @@ export type FinancialXlsxParserRunner = (
   filePath: string,
   request: ParserInput,
   options: FinancialXlsxParserRunnerOptions,
-) => Promise<FinancialExtractionV1>;
+) => Promise<FinancialWorkerResult>;
 
 export interface FinancialXlsxWorkerOptions {
   secret: string;
@@ -171,7 +171,7 @@ export function parseFinancialXlsxInChildProcess(
   request: ParserInput,
   options: FinancialXlsxParserRunnerOptions,
 ) {
-  return new Promise<FinancialExtractionV1>((resolve, reject) => {
+  return new Promise<FinancialWorkerResult>((resolve, reject) => {
     const childPath = fileURLToPath(new URL("./parse-child.ts", import.meta.url));
     const child = fork(childPath, [], {
       execArgv: [`--max-old-space-size=${options.maxOldSpaceMb}`, "--import", "tsx"],
@@ -199,7 +199,7 @@ export function parseFinancialXlsxInChildProcess(
     child.once("message", (message: unknown) => {
       const reply = message as {
         ok: boolean;
-        result?: FinancialExtractionV1;
+        result?: FinancialWorkerResult;
         error?: { name: string; message: string };
       };
       if (reply.ok && reply.result) {
@@ -287,7 +287,7 @@ export function createFinancialXlsxWorker(options: FinancialXlsxWorkerOptions) {
 
       activeJobs += 1;
       let requestDirectory: string | null = null;
-      let result: FinancialExtractionV1;
+      let result: FinancialWorkerResult;
       try {
         const metadata = requestMetadata(request);
         const binary = await readRequestBody(request, maxFileSize);
@@ -301,6 +301,10 @@ export function createFinancialXlsxWorker(options: FinancialXlsxWorkerOptions) {
         if (requestDirectory) {
           await rm(requestDirectory, { recursive: true, force: true });
         }
+      }
+      if ("sourceSha256" in result) {
+        sendJson(response, 200, result, requestId);
+        return;
       }
       sendJson(response, 200, {
         ...result,

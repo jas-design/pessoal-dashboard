@@ -35,9 +35,10 @@ changed during processing must be retried with current metadata, never patched.
    Run one eligible document twice: first call returns pending_review; repeat
    returns already_processed with no additional facts. Test a stale worker,
    missing file, partial facts and ETag race. Check RPC state after any timeout.
-4. Connect the existing Delta Sync after catalog upsert, passing database document
-   UUIDs (not Graph IDs), chunks <=10. Preserve the existing sync workflow until
-   the pilot passes. Do not guess its output field mapping.
+4. For the pilot, pass explicit database document UUIDs (not Graph IDs), chunks
+   <=10. Do not connect the existing Delta Sync in this change: its atomic result
+   exposes counts, not a durable list of IDs, and execution payload retention is
+   disabled. Add a durable outbox/selection contract before unattended chaining.
 5. Inspect every returned result; `isolated` is a failure requiring follow-up,
    not success. A returned summary does not by itself prove successful ingestion.
 
@@ -62,5 +63,7 @@ provided by the existing database RPC and passed to completion.
 Local tests compile Code nodes, check links, configuration gate, catalog period,
 version deduplication, partial-version isolation, and company/path boundary.
 These checks are not a substitute for execution on the installed n8n version.
-No new MCP, schema migration or external paid AI service is required by this
-candidate. No live n8n connector was available during preparation.
+No schema migration or external paid AI service is required by this candidate.
+The live n8n MCP comparison on 2026-11-26 confirmed that workflow 14 has no
+remote equivalent; installation must therefore remain single, manual and
+inactive until the authorized pilot.

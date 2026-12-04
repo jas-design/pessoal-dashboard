@@ -1,0 +1,40 @@
+---
+export const prerender = false;
+if (!import.meta.env.DEV || !["127.0.0.1", "localhost", "[::1]"].includes(Astro.url.hostname)) {
+  return Astro.redirect("/login/");
+}
+Astro.response.headers.set("Content-Type", "text/html; charset=utf-8");
+Astro.response.headers.set("Cache-Control", "no-store");
+---
+<!doctype html>
+<html lang="pt-BR">
+  <head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title>Reconciliação local da Kawana</title>
+  </head>
+  <body>
+    <main>
+      <h1>Reconciliação local da Kawana</h1>
+      <p id="mvp-status" role="status">Verificando a sessão…</p>
+      <p id="mvp-identity"></p>
+      <a href="/login/">Entrar no Hub com a conta proprietária</a>
+      <form id="mvp-reconciliation-form">
+        <label>Mês de 2026 <input id="mvp-month" type="number" min="1" max="8" step="1" value="1"></label>
+        <button id="mvp-apply" type="submit" disabled>Reconciliar competência</button>
+        <p id="mvp-result" role="status"></p>
+      </form>
+      <section id="mvp-delegation" hidden>
+        <h2>Delegação de reconciliação da Kawana</h2>
+        <label>Administrador <select id="mvp-delegate"></select></label>
+        <button type="button" id="mvp-grant">Autorizar reconciliação 12A.3</button>
+        <button type="button" id="mvp-revoke">Revogar autorização</button>
+        <p id="mvp-delegation-result" role="status"></p>
+      </section>
+    </main>
+  </body>
+</html>
+
+<script>
+  import "../scripts/financial/mvp-reconciliation-local";
+</script>

@@ -5,8 +5,13 @@ for(const kind of ['spreadsheet','ocr']) {
  const w=JSON.parse(fs.readFileSync(new URL(`../../n8n/workflows/13c-${kind}-content-queue.json`,import.meta.url)));
  const names=new Set(w.nodes.map(n=>n.name));
  assert.equal(w.active,false);
+ assert.equal(w.name,`13C - KAWANA - ${kind === 'ocr' ? 'OCR' : 'Spreadsheet'} content queue v1 (inactive)`);
+ assert.equal(w.settings.availableInMCP,true);
  assert.equal(w.settings.saveDataErrorExecution,'none');assert.equal(w.settings.saveDataSuccessExecution,'none');
  assert.equal(w.settings.saveManualExecutions,false);
+ const schedule=w.nodes.find(n=>n.type==='n8n-nodes-base.scheduleTrigger');
+ assert.equal(schedule.name,'Every 5 minutes');
+ assert.equal(schedule.parameters.rule.interval[0].minutesInterval,5);
  for(const n of w.nodes) if(n.parameters.jsCode) new AsyncFunction(n.parameters.jsCode);
  for(const [from,connections] of Object.entries(w.connections)) {
   assert(names.has(from));for(const outputs of Object.values(connections))for(const edges of outputs)for(const e of edges)assert(names.has(e.node));

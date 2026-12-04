@@ -1,5 +1,6 @@
 ---
 import CashFlowChart from "../components/financial/CashFlowChart.astro";
+import AutomationMvpStatus from "../components/documents/AutomationMvpStatus.astro";
 import FinancialCompanySelect from "../components/financial/FinancialCompanySelect.astro";
 import FinancialAccountsSection from "../components/financial/FinancialAccountsSection.astro";
 import FinancialIndicatorsSection from "../components/financial/FinancialIndicatorsSection.astro";
@@ -18,7 +19,7 @@ const loadingSparklinePath = "M 0 36 L 240 36";
   showFinancialPeriod
 >
   <section class="dashboard-financial-controls" aria-label="Escopo financeiro">
-    <FinancialCompanySelect targetPath="/dashboard" />
+    <FinancialCompanySelect targetPath="/dashboard" publishedOnly />
     <p data-dashboard-financial-status role="status" aria-live="polite">
       Verificando origem dos dados financeiros...
     </p>
@@ -51,6 +52,7 @@ const loadingSparklinePath = "M 0 36 L 240 36";
     <FinancialAccountsSection />
     <FinancialIndicatorsSection />
   </div>
+  <AutomationMvpStatus />
 </DashboardLayout>
 
 <script>

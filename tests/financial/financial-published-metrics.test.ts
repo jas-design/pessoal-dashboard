@@ -92,7 +92,7 @@ test("legado permanece separado e rotulado como não verificado", () => {
   assert.match(getFinancialDataMessage(legacy), /legados sem empresa/i);
 });
 
-test("Dashboard e Financeiro usam o mesmo resolvedor financeiro", async () => {
+test("Dashboard e Financeiro usam o mesmo resolvedor sem alimentar totais oficiais com movimentações", async () => {
   const dashboard = await readFile(
     new URL("../../src/services/financial/dashboard-data.ts", import.meta.url),
     "utf8",
@@ -103,7 +103,8 @@ test("Dashboard e Financeiro usam o mesmo resolvedor financeiro", async () => {
   );
 
   assert.match(dashboard, /resolveFinancialOverview\(metrics\)/);
-  assert.match(financeiro, /resolveFinancialOverview\(metrics, transactionSummary\)/);
+  assert.match(financeiro, /resolveFinancialOverview\(metrics\)/);
+  assert.doesNotMatch(financeiro, /getTransactionMonthlySummar/);
   assert.match(
     dashboard,
     /resolveAvailableFinancialPeriod\(periods, readPeriodFromUrl\(\)/,
