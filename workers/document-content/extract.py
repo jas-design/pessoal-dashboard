@@ -6,7 +6,9 @@ import json
 import subprocess
 import tempfile
 import zipfile
+import re
 from pathlib import Path
+from xml.etree import ElementTree
 
 MAX_FILE = 8 * 1024 * 1024
 MAX_TEXT = 900_000
@@ -33,6 +35,50 @@ def safe_error_code(error):
         if isinstance(value, str) and value in SAFE_ERRORS:
             return value
     return 'extraction_failed'
+
+
+def pdf_layout_rows(bbox_xml):
+    if len(bbox_xml) > 6_000_000:
+        raise ValueError('content_limit')
+    if re.search(br'<!ENTITY', bbox_xml, re.IGNORECASE):
+        raise ValueError('invalid_pdf')
+    root = ElementTree.fromstring(bbox_xml)
+    pages = root.findall('.//{*}page')
+    if not 1 <= len(pages) <= 30:
+        raise ValueError('page_limit')
+    amount = re.compile(r'^(?:R\$ )?\(?-?(?:\d{1,3}(?:\.\d{3})+|\d+),\d{2}\)?$')
+    rows = []
+    for page_number, page in enumerate(pages, 1):
+        segments = []
+        for line in page.findall('.//{*}line'):
+            words = [(float(w.attrib['xMin']), w.text or '') for w in line.findall('{*}word')]
+            words.sort()
+            content = ' '.join(text for _, text in words).strip()
+            if not content:
+                continue
+            box = [round(float(line.attrib[key]), 2) for key in ('xMin','yMin','xMax','yMax')]
+            if not all(0 <= value <= 20_000 for value in box) or box[0] >= box[2] or box[1] >= box[3]:
+                raise ValueError('invalid_pdf')
+            segments.append({'box':box,'text':content})
+        segments.sort(key=lambda item:(item['box'][1],item['box'][0]))
+        groups = []
+        for segment in segments:
+            if groups and abs(segment['box'][1]-groups[-1][0]['box'][1]) <= 1.5:
+                groups[-1].append(segment)
+            else:
+                groups.append([segment])
+        for group in groups:
+            group.sort(key=lambda item:item['box'][0])
+            # Only pair visually aligned, disjoint label/value boxes. Retain other columns for review.
+            paired = (len(group) == 2 and group[0]['box'][2] < group[1]['box'][0]
+                      and group[0]['box'][1] < group[1]['box'][3] and group[1]['box'][1] < group[0]['box'][3]
+                      and re.search(r'[^\W\d_]',group[0]['text']) and not amount.fullmatch(group[0]['text'])
+                      and amount.fullmatch(group[1]['text']))
+            rows.append({'page':page_number,'segments':group,
+                         'aligned_text':' '.join(item['text'] for item in group) if paired else None})
+            if len(rows) > MAX_ROWS:
+                raise ValueError('content_limit')
+    return rows
 
 
 def extract(data, kind):
@@ -130,6 +176,21 @@ def extract(data, kind):
                 raise ValueError('sheet_dimensions_limit')
             for c,value in enumerate(row,1):
                 add({'record':r,'column':c},value)
+    elif kind == 'pdf-layout':
+        if not data.startswith(b'%PDF-'):
+            raise ValueError('invalid_pdf')
+        with tempfile.TemporaryDirectory() as tmp:
+            source, layout = Path(tmp)/'source.pdf', Path(tmp)/'layout.xml'
+            source.write_bytes(data)
+            # Read one extra page so documents outside the pilot limit are rejected, never truncated.
+            subprocess.run(['pdftotext','-f','1','-l','31','-bbox-layout',str(source),str(layout)],
+                           stdout=subprocess.DEVNULL,stderr=subprocess.DEVNULL,timeout=30,check=True)
+            if layout.stat().st_size > 6_000_000:
+                raise ValueError('content_limit')
+            rows = pdf_layout_rows(layout.read_bytes())
+        for row_number,row in enumerate(rows,1):
+            add({'page':row['page'],'line':row_number},row)
+        metadata.update(text_format='pdf-positioned-rows-v1', review_required=True)
     elif kind == 'ocr':
         if not data.startswith(b'%PDF-'):
             raise ValueError('invalid_pdf')

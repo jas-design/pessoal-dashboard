@@ -1,10 +1,25 @@
 # Estado verificado do projeto
 
-Última revisão operacional: 2026-12-03.
+Última revisão operacional: 2026-12-13.
 
 Este arquivo separa evidência local, verificação remota em modo somente leitura
 e informações ainda pendentes. Nenhuma constatação abaixo autoriza deploy,
 ativação de workflow, aprovação ou publicação financeira.
+
+## Recuperação por posição em PDF — 13/12
+
+- O modo local `pdf-layout` do worker documental registra página e
+  coordenadas das linhas. Só propõe associação quando encontra um rótulo
+  e um valor em caixas distintas, alinhadas e sem outra coluna concorrente.
+  O diagnóstico não gera fatos e permanece fora da rota de produção.
+- A seleção atual contém três PDFs da Lábia e cinco do Tributário, com
+  anos-calendário de 2020, 2023 e 2024. Foi possível conferir referências
+  e ETags no catálogo. Não havia cópias originais acessíveis para o piloto.
+- A única planilha com causa estrutural identificada na consulta tinha
+  `content_limit` e estava em P3, sem direito a claim dirigido. Nenhum
+  piloto foi iniciado e as filas 13C permanecem inativas.
+- A impressão digital dos 262 candidatos manteve-se igual. Setembro/2026
+  permanece a publicação oficial da Kawana.
 
 ## Sprint de conteúdo e automação — 03/12
 

@@ -7,12 +7,43 @@ import zipfile
 from pathlib import Path
 from unittest.mock import patch
 sys.path.insert(0,str(Path(__file__).resolve().parents[2]/'workers/document-content'))
-from extract import extract,MAX_FILE
+from extract import extract, MAX_FILE, pdf_layout_rows
 
 OCR_TOOLS_AVAILABLE = all(shutil.which(command) for command in ('pdfinfo', 'pdftoppm', 'tesseract'))
 OCR_TEST_FONT = Path('/usr/share/fonts/truetype/dejavu/DejaVuSans.ttf')
 
 class ExtractionTests(unittest.TestCase):
+    def test_positioned_pdf_pairs_only_unambiguous_same_page_segments(self):
+        def line(x, y, end, text):
+            return (f'<line xMin="{x}" yMin="{y}" xMax="{end}" yMax="{y+10}">'
+                    f'<word xMin="{x}">{text}</word></line>')
+        first_page = (
+            line(300, 32, 340, '1.234,56') + line(10, 31, 155, 'Imposto devido')
+            + line(10, 65, 155, 'Saldo imposto a pagar')
+            + line(230, 65, 282, '250,00') + line(300, 65, 350, '300,00')
+            + line(10, 100, 155, 'Imposto retido')
+        )
+        xml = ('<html xmlns="http://www.w3.org/1999/xhtml"><body><doc><page>'
+               + first_page + '</page><page>' + line(300, 100, 340, '20,00')
+               + '</page></doc></body></html>').encode()
+        rows = pdf_layout_rows(xml)
+        self.assertEqual([r['aligned_text'] for r in rows],
+                         ['Imposto devido 1.234,56', None, None, None])
+        self.assertEqual([r['page'] for r in rows], [1, 1, 1, 2])
+        self.assertEqual(rows[0]['segments'][1]['box'], [300, 32, 340, 42])
+        with patch('extract.subprocess.run', side_effect=lambda args, **kwargs: Path(args[-1]).write_bytes(xml)):
+            result = extract(b'%PDF-1.7 diagnostic fixture', 'pdf-layout')
+        self.assertEqual(result['financial_facts_created'], 0)
+        self.assertEqual(result['metadata']['text_format'], 'pdf-positioned-rows-v1')
+        self.assertTrue(result['metadata']['review_required'])
+        self.assertEqual(len(result['text'].splitlines()), 4)
+
+    def test_positioned_pdf_fails_closed_on_page_cap_and_entities(self):
+        with self.assertRaisesRegex(ValueError, 'page_limit'):
+            pdf_layout_rows(b'<doc>' + b'<page />' * 31 + b'</doc>')
+        with self.assertRaisesRegex(ValueError, 'invalid_pdf'):
+            pdf_layout_rows(b'<!DOCTYPE doc [<!ENTITY value "wrong">]><doc />')
+
     def test_xlsx_all_sheets_and_cell_references(self):
         from openpyxl import Workbook
         book=Workbook(); book.active.title='Receitas'; book.active['B24']=123.45
