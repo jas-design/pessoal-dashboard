@@ -80,6 +80,12 @@ test("descarta valor ausente e recebe novas propostas sem preencher dados não r
   assert.equal(facts.length, 1);
   assert.equal(facts[0]?.sourceEtag, null);
   assert.equal(facts[0]?.reference, "Linha 1");
+  const positional = row({ period_year: 2024, period_month: null, evidence: { facts: [
+    { metric: "tax_refund", amount: 12, currency: "BRL", line: 1013, page: 25, period_kind: "annual" },
+  ] } });
+  const [report] = normalizeCandidateReports([positional], "Tributário");
+  assert.equal(report?.facts[0]?.reference, "Página 25");
+  assert.equal(report?.facts[0]?.periodKey, "2024");
 });
 
 test("destaca apenas os períodos internos comprovados das DREs", () => {

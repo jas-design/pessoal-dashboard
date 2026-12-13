@@ -3,10 +3,10 @@ import csv
 import hashlib
 import io
 import json
+import re
 import subprocess
 import tempfile
 import zipfile
-import re
 from pathlib import Path
 from xml.etree import ElementTree
 
@@ -57,7 +57,9 @@ def pdf_layout_rows(bbox_xml):
             if not content:
                 continue
             box = [round(float(line.attrib[key]), 2) for key in ('xMin','yMin','xMax','yMax')]
-            if not all(0 <= value <= 20_000 for value in box) or box[0] >= box[2] or box[1] >= box[3]:
+            # Poppler can place glyph edges a fraction of a point outside the media box.
+            if (not all(-0.5 <= value <= 20_000 for value in box) or box[2] <= 0 or box[3] <= 0
+                    or box[0] >= box[2] or box[1] >= box[3]):
                 raise ValueError('invalid_pdf')
             segments.append({'box':box,'text':content})
         segments.sort(key=lambda item:(item['box'][1],item['box'][0]))
@@ -79,6 +81,59 @@ def pdf_layout_rows(bbox_xml):
             if len(rows) > MAX_ROWS:
                 raise ValueError('content_limit')
     return rows
+
+
+def tax_layout_evidence(rows):
+    labels = {
+        'total do imposto devido': 'income_tax_due',
+        'imposto retido na fonte do titular': 'tax_withheld',
+        'saldo imposto a pagar': 'income_tax_balance_due',
+        'imposto a restituir': 'tax_refund',
+        'total de rendimentos tributáveis': 'taxable_income',
+    }
+    context = {'reason':'unverified_tax_summary','facts':[]}
+    headings = set()
+    currency_refs = []
+    summary_rows = []
+    for index, row in enumerate(rows, 1):
+        segments = row['segments']
+        joined = ' '.join(segment['text'] for segment in segments)
+        if re.search(r'imposto sobre a renda\s*-\s*pessoa física|declaração de ajuste anual',joined,re.I):
+            headings.add('declaration' if re.search(r'declaração de ajuste anual',joined,re.I) else 'tax')
+        if any(segment['text'].casefold() in ('(valores em reais)','valores em reais') for segment in segments):
+            currency_refs.append({'page':row['page'],'line':index,'label':'Valores em Reais'})
+        if any(segment['text'].casefold() == 'resumo' for segment in segments):
+            summary_rows.append((index,row['page']))
+    if len(summary_rows) != 1 or headings != {'tax','declaration'} or not currency_refs:
+        return context
+    summary_index, summary_page = summary_rows[0]
+    summary_header = ' '.join(segment['text'] for row in rows[:summary_index]
+                              if row['page'] == summary_page for segment in row['segments'])
+    years = set(re.findall(r'ano[- ]calendário\s*:?\s*(20\d{2})',summary_header,re.I))
+    exercises = set(re.findall(r'exercício\s*:?\s*(20\d{2})',summary_header,re.I))
+    if len(years) != 1 or len(exercises) != 1:
+        return context
+    year = int(next(iter(years)))
+    if exercises != {str(year + 1)}:
+        return context
+    found = {}
+    for index, row in enumerate(rows[summary_index:], summary_index + 1):
+        if row['page'] != summary_page:
+            break
+        if not row['aligned_text']:
+            continue
+        label, value = row['segments']
+        metric = labels.get(label['text'].casefold())
+        if not metric or not re.fullmatch(r'(?:\d{1,3}(?:\.\d{3})+|\d{1,16}),\d{2}', value['text']):
+            continue
+        found.setdefault(metric, []).append({
+            'metric':metric,'source_label':label['text'],'source_decimal':value['text'],
+            'page':summary_page,'line':index,'boxes':[label['box'],value['box']],
+        })
+    facts = [matches[0] for matches in found.values() if len(matches) == 1]
+    if not facts:
+        return context
+    return {'year':year,'exercise':year+1,'currency':'BRL','currency_reference':currency_refs[0],'facts':facts}
 
 
 def extract(data, kind):
@@ -176,7 +231,7 @@ def extract(data, kind):
                 raise ValueError('sheet_dimensions_limit')
             for c,value in enumerate(row,1):
                 add({'record':r,'column':c},value)
-    elif kind == 'pdf-layout':
+    elif kind in ('pdf-layout','tax-layout'):
         if not data.startswith(b'%PDF-'):
             raise ValueError('invalid_pdf')
         with tempfile.TemporaryDirectory() as tmp:
@@ -188,6 +243,9 @@ def extract(data, kind):
             if layout.stat().st_size > 6_000_000:
                 raise ValueError('content_limit')
             rows = pdf_layout_rows(layout.read_bytes())
+        if kind == 'tax-layout':
+            metadata.update(text_format='pdf-positioned-tax-v1', review_required=True)
+            return {'text':'','metadata':metadata,'tax_evidence':tax_layout_evidence(rows),'financial_facts_created':0}
         for row_number,row in enumerate(rows,1):
             add({'page':row['page'],'line':row_number},row)
         metadata.update(text_format='pdf-positioned-rows-v1', review_required=True)

@@ -87,7 +87,13 @@ try:
     raise AssertionError('Invalid XLS accepted')
 except urllib.error.HTTPError as error:
     assert error.code==422 and json.load(error)=={'error':'invalid_xls'}
-print('Health, CSV and safe error passed')
+request=urllib.request.Request(base+'/extract/tax-layout',data=b'invalid',headers=headers)
+try:
+    urllib.request.urlopen(request,timeout=60)
+    raise AssertionError('Invalid PDF accepted')
+except urllib.error.HTTPError as error:
+    assert error.code==422 and json.load(error)=={'error':'invalid_pdf'}
+print('Health, CSV, XLS and tax layout probes passed')
 PY
 printf '%s\n' "$sha" > "$release/COMMIT"
 changed=false

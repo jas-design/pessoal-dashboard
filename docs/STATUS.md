@@ -6,6 +6,40 @@ Este arquivo separa evidência local, verificação remota em modo somente leitu
 e informações ainda pendentes. Nenhuma constatação abaixo autoriza deploy,
 ativação de workflow, aprovação ou publicação financeira.
 
+## Worker fiscal posicional — 13/12
+
+- O worker de conteúdo foi atualizado na Hostinger com uma imagem
+  versionada e backup da configuração e imagem anteriores. Saúde, CSV,
+  rejeição controlada de XLS/PDF e o endpoint fiscal autenticado passaram.
+  A sonda fiscal usou um PDF sintético isolado e validou página, BRL,
+  exercício e uma métrica do resumo.
+- O ramo fiscal foi salvo como rascunho do workflow 14, depois do
+  extrator textual e com as credenciais existentes. A versão operacional
+  anterior continua ativa. A migration das RPCs passou no teste local de
+  seleção, lease, persistência em revisão e idempotência.
+- O conector administrativo do Supabase ficou indisponível nesta sessão.
+  A migration, a publicação do ramo e o novo lote real seguem pendentes.
+  Nenhum candidato foi gravado nesta etapa.
+
+## Piloto posicional na Hostinger — 13/12
+
+- A execução CLI `53704` do n8n usou a credencial Microsoft existente
+  para ler três PDFs da Lábia e cinco do Tributário. Todos retornaram
+  HTTP 200, com ETag, tamanho e assinatura conferidos. O workflow
+  temporário foi arquivado e os binários de trabalho foram removidos.
+- Poppler, Tesseract com português e inglês, openpyxl e xlrd estavam
+  disponíveis no worker existente. O diagnóstico posicional rodou como
+  sobreposição temporária, sem substituir a imagem em produção. A
+  correção para coordenadas fracionárias de margem foi retestada nos
+  três originais da Lábia, que ainda não comprovaram moeda e escala.
+- O lote fiscal persistiu seis candidatos do Tributário, três por
+  ano-calendário em 2023 e 2024, com página, coordenadas, ETag e SHA-256.
+  2020 ficou fora por duplicidade com IRPF. A repetição gravou zero.
+  O total vigente é 268 e os 262 anteriores preservaram o mesmo hash.
+- Os serviços compartilhados passaram no teste de leitura com página de
+  origem. O aceite autenticado segue pendente. Setembro/2026 permanece
+  oficial e os dois 13C permanecem inativos.
+
 ## Recuperação por posição em PDF — 13/12
 
 - O modo local `pdf-layout` do worker documental registra página e

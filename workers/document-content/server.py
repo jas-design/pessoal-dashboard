@@ -38,7 +38,7 @@ class Handler(BaseHTTPRequestHandler):
         if not SECRET or not hmac.compare_digest(self.headers.get('Authorization','').encode(),b'Bearer '+SECRET):
             return self.reply(401,{'error':'unauthorized'})
         kind = self.path.removeprefix('/extract/')
-        if self.path != '/extract/'+kind or kind not in ('xlsx','xls','csv','ocr'):
+        if self.path != '/extract/'+kind or kind not in ('xlsx','xls','csv','ocr','tax-layout'):
             return self.reply(404,{'error':'not_found'})
         try:
             length = int(self.headers.get('Content-Length','0'))

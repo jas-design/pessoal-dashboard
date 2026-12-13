@@ -86,7 +86,8 @@ export function normalizeCandidateReports(rows: CandidateRow[], unit: string, de
         ? Number(fact.amountMinor) : NaN;
       const amount = historical ? (Number.isSafeInteger(minor) ? minor / 100 : NaN) : fact.amount;
       const reference = historical ? (typeof fact.source === "string" ? fact.source : "")
-        : typeof fact.line === "number" && Number.isInteger(fact.line) && fact.line > 0 ? `Linha ${fact.line}` : "";
+        : typeof fact.page === "number" && Number.isInteger(fact.page) && fact.page > 0 ? `Página ${fact.page}`
+          : typeof fact.line === "number" && Number.isInteger(fact.line) && fact.line > 0 ? `Linha ${fact.line}` : "";
       if (typeof amount !== "number" || !Number.isFinite(amount) || !reference) return [];
       const indicator: ReviewIndicator = {
         unit, metric: fact.metric, amount, currency: fact.currency, year, month,

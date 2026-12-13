@@ -18,7 +18,8 @@ test('Rota A registra um subtotal delimitado, protege versões e avança sem dup
         $$select nullif(current_setting('request.jwt.claim.sub',true),'')::uuid$$;
       create table public.documents(id uuid primary key,owner_id uuid,company_id uuid,is_deleted boolean default false,
          processing_status text default 'completed', provider text default 'onedrive',
-         source_etag text,metadata jsonb,file_name text,extracted_text text);
+         source_etag text,metadata jsonb,file_name text,extracted_text text,
+         external_drive_id text default 'drive',external_file_id text default 'item',file_size bigint default 100);
       alter table public.documents enable row level security;
       create policy owner_only on public.documents for select using(owner_id=auth.uid());
       create table public.document_mvp_batch_leases(owner_id uuid,expires_at timestamptz);
@@ -196,6 +197,28 @@ test('Rota A registra um subtotal delimitado, protege versões e avança sem dup
     await db.exec(`reset role; set role authenticated; set "request.jwt.claim.sub"='${other}'`);
     assert.equal((await db.query('select * from public.document_mvp_text_results')).rows.length,0);
     await assert.rejects(runFamilies(),/permission denied/);
+    await db.exec('reset role; alter table public.document_mvp_batch_leases add column token uuid; alter table public.document_mvp_batch_leases add unique(owner_id); grant insert,update,delete on public.document_mvp_batch_leases to service_role;');
+    await db.exec("create function public.document_mvp_finish_batch(uuid,uuid) returns void language sql as $$delete from public.document_mvp_batch_leases where owner_id=$1 and token=$2$$");
+    await db.exec(await readFile('scripts/supabase/staging/mvp-tax-pdf-layout.sql','utf8'));
+    const taxColumns = ['IMPOSTO SOBRE A RENDA - PESSOA FÍSICA','DECLARAÇÃO DE AJUSTE ANUAL',
+      'ANO-CALENDÁRIO 2024EXERCÍCIO 2025','RESUMO','IMPOSTO DEVIDO','IMPOSTO A RESTITUIR','123,00'].join('\n');
+    await db.query("update public.documents set source_etag='v10',metadata=$1,extracted_text=$2",
+      [{fixture_unit:'Tributário',text_ingestion:{source_etag:'v10'}},taxColumns]);
+    await db.query("insert into public.document_mvp_text_results(document_id,source_etag,parser_version,owner_id,company_id,evidence) values($1,'v10','mvp-text-families-v1',$2,$3,$4)",[doc,owner,unit,{state:'exception',reason:'unsupported_layout_or_missing_evidence',facts:[]}]);
+    await db.exec('set role service_role');
+    const claimTax = () => db.query('select public.document_mvp_begin_tax_layout($1) result',[owner]).then(r=>r.rows[0].result);
+    const completeTax = (claim, payload) => db.query('select public.document_mvp_complete_tax_layout($1,$2,$3,$4,$5) result',
+      [owner,claim.token,doc,'v10',payload]).then(r=>r.rows[0].result);
+    const firstTax=await claimTax();
+    assert.equal(firstTax.status,'claimed');
+    assert.equal((await claimTax()).status,'busy');
+    assert.equal((await completeTax(firstTax,null)).status,'structured_source_or_worker_unavailable');
+    const currentTax=await claimTax();
+    const taxPayload={metadata:{text_format:'pdf-positioned-tax-v1',sha256:'a'.repeat(64)},
+      tax_evidence:{year:2024,exercise:2025,currency:'BRL',currency_reference:{label:'Valores em Reais',page:1,line:3},
+        facts:[{metric:'tax_refund',source_label:'Imposto a restituir',source_decimal:'123,00',page:2,line:10,boxes:[[1,2,3,4],[10,2,12,4]]}]}};
+    assert.deepEqual(await completeTax(currentTax,taxPayload),{status:'ok',documents:1,facts:1});
+    assert.equal((await claimTax()).status,'no_eligible_document');
     await db.exec(`reset role; update public.documents set source_etag='v2'; set role authenticated;
       set "request.jwt.claim.sub"='${owner}'`);
     assert.equal((await db.query('select * from public.document_mvp_text_results')).rows.length,0);

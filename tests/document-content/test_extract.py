@@ -7,12 +7,26 @@ import zipfile
 from pathlib import Path
 from unittest.mock import patch
 sys.path.insert(0,str(Path(__file__).resolve().parents[2]/'workers/document-content'))
-from extract import extract, MAX_FILE, pdf_layout_rows
+from extract import extract, MAX_FILE, pdf_layout_rows, tax_layout_evidence
 
 OCR_TOOLS_AVAILABLE = all(shutil.which(command) for command in ('pdfinfo', 'pdftoppm', 'tesseract'))
 OCR_TEST_FONT = Path('/usr/share/fonts/truetype/dejavu/DejaVuSans.ttf')
 
 class ExtractionTests(unittest.TestCase):
+    def test_tax_layout_requires_summary_period_currency_and_unique_pair(self):
+        def row(page, *texts, aligned=False):
+            return {'page':page,'aligned_text':' '.join(texts) if aligned else None,
+                    'segments':[{'text':text,'box':[i*20,0,(i+1)*20-1,10]} for i,text in enumerate(texts)]}
+        rows = [row(1,'IMPOSTO SOBRE A RENDA - PESSOA FÍSICA'),row(1,'(Valores em Reais)'),
+                row(2,'DECLARAÇÃO DE AJUSTE ANUAL','ANO-CALENDÁRIO 2024','EXERCÍCIO 2025'),
+                row(2,'Imposto a restituir','999,00',aligned=True),row(2,'RESUMO'),
+                row(2,'Imposto a restituir','123,00',aligned=True),
+                row(2,'Total do imposto devido','456,00','789,00')]
+        self.assertEqual(tax_layout_evidence(rows)['facts'][0]['source_decimal'],'123,00')
+        self.assertEqual(len(tax_layout_evidence(rows)['facts']),1)
+        self.assertEqual(tax_layout_evidence(rows + [rows[5]])['facts'],[])
+        self.assertEqual(tax_layout_evidence([row for i,row in enumerate(rows) if i != 1])['facts'],[])
+
     def test_positioned_pdf_pairs_only_unambiguous_same_page_segments(self):
         def line(x, y, end, text):
             return (f'<line xMin="{x}" yMin="{y}" xMax="{end}" yMax="{y+10}">'
@@ -43,6 +57,13 @@ class ExtractionTests(unittest.TestCase):
             pdf_layout_rows(b'<doc>' + b'<page />' * 31 + b'</doc>')
         with self.assertRaisesRegex(ValueError, 'invalid_pdf'):
             pdf_layout_rows(b'<!DOCTYPE doc [<!ENTITY value "wrong">]><doc />')
+
+    def test_positioned_pdf_preserves_fractional_page_edge_coordinates(self):
+        xml = (b'<doc><page><line xMin="-0.31" yMin="-0.25" xMax="10" yMax="12">'
+               b'<word xMin="0">Titulo</word></line></page></doc>')
+        self.assertEqual(pdf_layout_rows(xml)[0]['segments'][0]['box'], [-0.31, -0.25, 10, 12])
+        with self.assertRaisesRegex(ValueError, 'invalid_pdf'):
+            pdf_layout_rows(xml.replace(b'-0.31', b'-1.00'))
 
     def test_xlsx_all_sheets_and_cell_references(self):
         from openpyxl import Workbook
