@@ -21,6 +21,385 @@ ativação de workflow, aprovação ou publicação financeira.
 - A impressão digital dos 262 candidatos manteve-se igual. Setembro/2026
   permanece a publicação oficial da Kawana.
 
+## Perfis da Rota A — 13/12
+
+- A migration `mvp_route_a_document_extraction_profiles` instalou o
+  catálogo de perfis no endpoint que o workflow 14 já chama. Os filtros
+  combinam unidade vinculada, versão vigente, tipo, sinais do nome e
+  cabeçalhos. A classificação por ID de pasta reforça o roteamento.
+- A leitura paralela antes e depois da especialização retornou zero
+  documentos elegíveis. O MCP iniciou a execução `53667` e a conferência
+  direta da rotina retornou sucesso com zero gravações. Os 262 fatos
+  preservaram a mesma impressão digital. Setembro/2026 segue publicado.
+- O original Kawana de setembro/2025 já tem conteúdo e candidato na ETag
+  vigente. A outra planilha é P3 e tem tentativas esgotadas. Os gates do
+  piloto integrado e de ativação do 13C permanecem pendentes.
+
+## Aceite operacional — 13/12
+
+- A execução agendada `53639` do workflow 03 terminou com sucesso.
+  Não houve novo documento catalogado desde a conferência de 11/12.
+  03, 13B e 14 A/B seguem ativos e os dois 13C seguem inativos.
+- Sob a origem OneDrive monitorada, havia 270 planilhas e 15 PDFs
+  classificados para OCR com tentativas esgotadas. O único XLSX
+  selecionável pela fila genérica é P3, fora do piloto dirigido, e
+  tem falha anterior `content_limit`. A pasta de amostras está vazia.
+- Em teste isolado, o worker leu o original Kawana de setembro/2025,
+  com 2.312 células e 61.323 unidades UTF-16 de saída. O hash da fonte
+  foi confirmado e o teste não gravou documentos ou indicadores.
+- O Supabase retornou 262 candidatos vigentes e setembro/2026 como
+  única publicação Kawana. Dashboard e Financeiro responderam HTTP 200
+  e os sete testes de leitura passaram. A conferência visual autenticada
+  e o aceite com documento novo seguem pendentes.
+
+## Expansão fiscal e financeira — 11/12
+
+- A conferência encontrou 262 candidatos vigentes. Os 201 anteriores
+  permanecem vigentes, com 48 novos fatos da FSC Offshore em 12
+  competências e 13 novos fatos da IRPF - FSC nos anos-calendário
+  de 2008, 2009 e 2010.
+- A migration `mvp_route_a_legacy_irpf_statement_headers` preservou
+  as permissões. O n8n iniciou a execução `48992`, que registrou três
+  exceções. O lote dirigido na mesma RPC persistiu os três documentos
+  comprovados. A repetição gravou zero e a consulta não encontrou
+  duplicatas nas novas métricas fiscais.
+- As três DREs da Lábia continuam pesquisáveis. Os textos não declaram
+  moeda e escala de apresentação. No Tributário, os rótulos e valores
+  das competências pesquisadas aparecem separados sem associação
+  inequívoca. Setembro/2026 permanece a única publicação da Kawana.
+- Dashboard e Financeiro responderam HTTP 200. Os testes dos
+  componentes e de isolamento passaram. O aceite na sessão delegada
+  continua pendente, com zero concessões ativas.
+
+## Posições de investimentos da FSC Offshore — 10/12
+
+- A Rota A passou a aproveitar os extratos mensais já armazenados
+  do OneDrive. A migration `mvp_route_a_fsc_offshore_usd_statements`
+  manteve as permissões existentes. O MCP iniciou a execução `48123`.
+- A primeira conferência confirmou 12 fatos Offshore em três extratos,
+  com zero duplicatas e 201 candidatos vigentes. Os 189 fatos anteriores
+  à implantação foram preservados. Setembro/2026 da Kawana segue oficial.
+- Dashboard e Financeiro usam séries em USD para posição total,
+  disponibilidades, renda fixa e preferenciais, e fundos. Os testes
+  com fixtures, a renderização isolada do ApexCharts em Chrome, o build
+  e a checagem de tipos passaram. O aceite autenticado segue pendente.
+
+## Extratos mensais da FSC PF — 10/12
+
+- O lote controlado persistiu nove candidatos em cinco extratos, com zero
+  gravações na repetição. A Rota A persistiu outros oito candidatos de
+  seis extratos. Na conferência, havia 137 candidatos vigentes, com os
+  120 anteriores preservados e zero duplicatas nas novas métricas por
+  unidade, competência e moeda.
+- A migration `mvp_route_a_fsc_pf_statement_balances` preservou o escopo
+  OneDrive e as permissões das RPCs. O MCP iniciou a execução `47936`.
+  A persistência foi conferida no Supabase, pois o n8n não retém o histórico.
+- Os gráficos locais da FSC PF reconhecem posição consolidada de
+  investimentos e saldo de conta corrente com aplicações automáticas
+  como séries distintas em BRL. Build, checagem de tipos e testes SQL
+  passaram. O navegador falhou com `os error 3` e havia zero concessões.
+- A fila elegível do 13C continua vazia. Há 58 planilhas e oito OCRs
+  com três tentativas esgotadas. Setembro/2026 da Kawana segue oficial.
+
+## Execução operacional da FSC Consolidado — 09/12
+
+- O lote autorizado gravou 20 fatos em revisão em dez documentos do
+  OneDrive. A repetição gravou zero e a impressão digital dos 100 fatos
+  anteriores permaneceu igual. Total vigente: 120. Setembro/2026 da
+  Kawana permanece a publicação oficial.
+- A migration `mvp_route_a_onedrive_independent_facts` atualizou as
+  três rotinas do Supabase usadas pela Rota A. As duas de seleção agora
+  exigem OneDrive e as permissões do banco foram preservadas. O
+  workflow 14 manteve o agendamento e a Rota B.
+- O MCP iniciou a execução `46926`. O workflow está configurado sem
+  histórico de execução. Um lote controlado direto nas duas RPCs
+  retornou sucesso e zero documentos elegíveis.
+- 03 e 13B ativos. 13C Spreadsheet e OCR inativos, com zero documentos
+  elegíveis para piloto. As duas páginas locais responderam HTTP 200.
+  O aceite visual autenticado segue pendente, com zero concessões
+  delegadas e falha os error 3 no auxiliar do navegador.
+
+## Lote complementar da FSC Consolidado — 09/12
+
+- Preparado o lote privado com dez documentos, ETags e hashes de
+  evidência. O teste local gravou dez registros complementares com vinte
+  fatos, preservou patrimônio líquido e gravou zero na repetição.
+  Uma ETag divergente bloqueou a transação. Nenhuma gravação remota.
+- Workflow 14 ativo com rotas A e B. A seleção incremental P1/P2
+  mantém as métricas independentes. A restrição explícita a OneDrive
+  nas duas rotinas de texto está preparada localmente.
+- O Supabase confirmou 100 candidatos de OneDrive vigentes. O aceite
+  visual com conta delegada aguarda concessão por unidade.
+
+## Gráficos e leitura financeira — 09/12
+
+- Dashboard e Financeiro usam KPIs compactos e barras do ApexCharts,
+  separados por moeda e natureza. A tabela por competência antecede
+  as fontes documentais. A cobertura fica recolhida. A recusa de acesso
+  ao estado da revisão não invalida a leitura das publicações.
+- Na FSC Consolidado, a prévia sem gravação validou 20 fatos de patrimônio
+  consolidado e 20 de patrimônio líquido nas mesmas dez competências.
+  Os 20 de patrimônio líquido já estão persistidos. O lote complementar
+  exige autorização e tratamento idempotente dos documentos processados.
+- Setembro/2026 da Kawana é oficial, com origem OneDrive. A leitura
+  delegada continua sem concessões ativas. O auxiliar do navegador
+  falhou com os error 3. As duas páginas locais responderam HTTP 200.
+
+## Variante histórica Kawana 12A.3 — 08/12
+
+- O XLSX original de junho/2025 passou no modo local opcional
+  `--kawana-itau-2025`. A aba Itaú Apl Kawana tem saldo de abertura e
+  fechamento sem movimentação, com referência direta a J5. A verificação
+  das fórmulas rejeita dependências em abas extras, nomes e vínculos
+  externos usados.
+- Receita, despesa e resultado foram conciliados na coluna mensal.
+  O saldo segue pendente de conciliação bancária, com referências às
+  células do resumo e da aba de aplicações. Nenhuma gravação remota.
+- Os casos sintéticos de janeiro a agosto/2026 e a matriz privada de
+  32 fatos passaram na regressão local. Setembro/2026 real também passou
+  em leitura local. Os oito XLSX de janeiro a agosto não estavam
+  disponíveis para uma nova execução direta dos originais.
+
+## Leitura compartilhada do Dashboard e Financeiro — 08/12
+
+- O filtro único oferece todos os períodos ou recortes por ano, mês e data
+  de posição. Cada opção indica a disponibilidade de dados oficiais,
+  revisão autorizada, catálogo e períodos confirmados de DRE. A troca de
+  unidade limpa o período anterior. Os filtros mensais das abas operacionais
+  continuam disponíveis em suas rotas.
+- A leitura normaliza os cinco formatos de fatos no mesmo contrato. O
+  catálogo fornece anos classificados para 57 documentos do IRPF e 55 do
+  Tributário. Os 32 fatos fiscais em revisão são anuais. O Consolidado
+  mantém a precisão mensal quando não há dia comprovado e separa BRL e USD.
+  A visualização da Lábia mantém os períodos internos separados do catálogo.
+- O baseline verificado permanece em 100 indicadores em revisão: Kawana 14,
+  FSC PF 26, FSC Consolidado 20, FSC Offshore 8, IRPF 13 e Tributário 19.
+  A Lábia mantém as DREs documentais. Candidatos da versão vigente são
+  recarregados ao abrir a página ou trocar o recorte.
+- Setembro/2026 permanece como publicação oficial única. A reconciliação
+  12A.3 foi exercitada em banco local isolado. A operação real de
+  janeiro a agosto aguarda a autorização de Fabio. O leitor delegado
+  não recebe o ETag pela RPC atual, portanto esse campo fica ausente.
+- Build, check e 14 testes locais passaram. As duas rotas locais
+  responderam HTTP 200. O aceite autenticado segue pendente por falha
+  no auxiliar do navegador (os error 3). Não houve mutação remota.
+
+## Testes finais de entrega — 08/12
+
+- O Supabase retornou zero concessões ativas de leitura e zero documentos
+  na pasta de amostras 13C, incluindo zero XLSX e PDFs com ETag. Os dois
+  originais selecionados seguem sem autorização registrada. Nenhum piloto
+  nem teste com arquivo inédito executado.
+- O n8n confirmou 03, 13B e 14 ativos e os dois 13C inativos.
+- `/dashboard/` e `/financeiro/` responderam HTTP 200 em localhost:4321.
+  O navegador automatizado falhou ao iniciar o auxiliar local
+  (`os error 3`), deixando o aceite autenticado dos sete perfis pendente.
+
+## Encerramento da extração inicial — 07/12
+
+- Dashboard e Financeiro compartilham a seção Informações relevantes.
+  A consulta usa a unidade da sessão, pagina textos P1/P2 e abre prévias
+  autorizadas. Os cartões documentais ficam separados dos indicadores
+  oficiais e dos candidatos em revisão.
+- Para Lábia, a seção abre filtrada em DREs. As prévias atuais de três
+  documentos confirmam um acumulado de 01/01 a 31/07/2026 e um exercício
+  encerrado em 31/12/2025. A terceira tem julho/2026 apenas no catálogo.
+  Os cartões registram a pendência de moeda de apresentação.
+- Permanecem 100 indicadores em revisão, sem nova triagem nem gravação
+  nesta etapa. As próximas extrações incrementais usam o contrato JSON e
+  o avaliador existentes. 03, 13B e 14 A/B foram preservados.
+- Build, check e dois testes de build estático passaram. O aceite visual
+  da conta delegada segue pendente, com zero concessões ativas. Os
+  originais de 13C aguardam a autorização de Fabio para pilotos isolados.
+
+## Otimização da extração — 07/12
+
+- Prévia somente leitura por documento e ETag em 12 fontes da Kawana,
+  selecionadas nas famílias já triadas e com competências distintas dentro
+  de cada família. Zero indicadores comprovados para gravação. O baseline
+  permanece em 100 indicadores em revisão.
+- Os seis documentos do recorte de balanços são balancetes de verificação
+  com colunas de movimentação. Os seis têm contexto de data, mas nenhum
+  demonstra a moeda de apresentação ou vincula uma linha de patrimônio
+  líquido a um único valor. O saldo de uma conta ou coluna de movimento
+  não comprova o total patrimonial.
+- Os seis documentos do recorte de investimentos são extratos. Cinco
+  mencionam moeda e têm rótulos de saldo, mas nenhum vincula um valor
+  inequívoco ao total consolidado com data de posição. A data do catálogo
+  e a presença da moeda em outro trecho não resolvem essa associação.
+  Documento, vínculo com a unidade e ETag passam nos 12.
+- O contrato JSON de proposta exige prova textual por linha para tipo,
+  métrica, valor, moeda, período e natureza. O teste aceitou uma proposta
+  sintética válida e rejeitou seis variantes. Não houve interpretação por IA.
+- Dashboard e Financeiro usam a consulta paginada existente. Candidatos
+  válidos aparecem ao carregar ou atualizar o recorte autorizado, conforme
+  unidade, período, moeda e natureza. Nenhuma nova renderização autenticada
+  foi comprovada nesta etapa.
+
+## Famílias do acervo — 07/12
+
+- Os 205 extratos FSC PF com alvo explícito foram agrupados pelos sinais do
+  texto: 91 com ações, 80 de renda fixa, fundos ou previdência, 31 de conta
+  ou movimentações e 3 sem família. A regra aprovada de subtotal bruto de
+  ações reconheceu 20 versões de posições já presentes. Zero datas novas.
+- Entre os 1.635 textos sem família ativa, os recortes mais promissores foram
+  extratos de conta (370), balanços ou balancetes (69) e posições de
+  investimentos (21). São rótulos de triagem. A prévia por ETag exige título
+  inequívoco, data da posição, moeda explícita e linha única de cada métrica.
+  Os testes positivos e negativos cobriram as três métricas, ambiguidade,
+  ausência de moeda, divergência de competência e valor mal formatado.
+  A amostra real de oito documentos com valor e moeda explícitos não
+  satisfez o contrato completo. Zero novas gravações nesta etapa.
+- Lábia: uma DRE cobre 01/01 a 31/07/2026 e deve ser tratada como acumulada.
+  Outra confirma exercício encerrado em 31/12/2025. O terceiro texto é
+  catalogado em julho/2026, sem período interno comprovado. Os três não
+  comprovam a moeda no texto, portanto seguem disponíveis como documentos.
+- Dashboard e Financeiro já compartilham a consulta de candidatos por
+  unidade e período e o gráfico separado por moeda e natureza do valor.
+  A lista do proprietário agora pagina além dos primeiros 100 documentos
+  por unidade. As quatro novas posições do lote anterior passaram pelo
+  contrato de dados do gráfico. Build e check locais passaram. Permanecem
+  100 indicadores em revisão. O aceite visual da conta delegada
+  continua condicionado à concessão pelo proprietário.
+
+## Aproveitamento do catálogo — 07/12
+
+- O lote por documento e ETag processou quatro extratos da FSC PF com texto
+  existente. Persistiu quatro posições em revisão, de maio/2024, abril e
+  agosto/2025 e maio/2026. A transação verificou a origem e o conteúdo de
+  cada resultado. A repetição gravou zero. O total consultável subiu de
+  96 para 100 indicadores em revisão.
+- O recorte por assunto alcançou 2.266 documentos com texto nas sete
+  unidades, após o lote. Entre eles, 205 extratos da FSC PF exigem alvo
+  explícito e 1.635 textos não têm o cabeçalho de uma família habilitada.
+  Essas contagens medem a triagem, sem confirmar novos indicadores.
+- A busca em todo o catálogo encontrou 749 versões XLSX dentro do limite
+  e 15 PDFs já marcados `needs_ocr`. Nenhuma versão nova elegível para o
+  13C. Os 15 OCR esgotaram as tentativas. Entre 101 outros PDFs sem texto
+  dentro do limite, 11 estão na rota PDF, ainda sem diagnóstico OCR.
+- A seleção privada guarda um XLSX Kawana de julho/2024 já extraído e
+  um extrato tributário para diagnóstico PDF. 03, 13B e 14 A/B ativos.
+  Ambos os 13C inativos, sem novos pilotos.
+- Zero concessões de leitura delegada. O navegador retornou
+  `The browser access host is unavailable` ao tentar o aceite visual local.
+
+## Execução das automações — 07/12, antes do lote seletivo
+
+- Os ciclos normais do 03 às 10h00 e 10h15, execuções `42444` e `42463`,
+  gravaram o cursor Delta e retornaram zero eventos. Após o segundo ciclo,
+  o catálogo confirmou zero pastas, zero amostras e zero versões elegíveis
+  ao 13C. Nenhum piloto ou nova cadeia ponta a ponta pôde ser executado.
+- 03, 13B e 14 A/B estavam ativos. Os workflows 13C Spreadsheet e 13C OCR
+  estavam inativos. A Rota A não tinha novos textos elegíveis para o
+  avaliador de famílias. Permanecem 96 indicadores em revisão.
+- Zero concessões ativas de leitura delegada. O aceite autenticado
+  da conta delegada aguarda a concessão explícita de Fabio.
+
+## Integração controlada — 06/12
+
+- Migration `20261206153350` instalada após backup privado. O teste
+  transacional confirmou 14 indicadores da Kawana para a conta delegada
+  somente durante a concessão, bloqueio em outra unidade, RLS direta
+  intacta, revogação e rollback das permissões. Resultado persistente:
+  zero concessões e uma publicação oficial.
+- No Dashboard local, o proprietário seleciona a unidade e abre
+  **Gerir leitura de candidatos** para conceder ou revogar explicitamente.
+  Revisão, reconciliação e publicação usam os controles anteriores.
+- 03, 13B e 14 A/B preservados. Os canônicos 13C foram guardados em backup
+  e o gerador local restringe o piloto a documento e ETag autorizados. A
+  pasta `Deskboard KPIs/Kawana/Amostras 13C/` ainda não foi catalogada.
+  Zero arquivos elegíveis, zero pilotos e os dois 13C continuam inativos.
+- Os 96 indicadores e a cadeia de versões já processadas seguem verificados.
+  A execução 03 `40810` gravou o cursor Delta e retornou zero eventos.
+  A validação ponta a ponta com arquivo inédito e o aceite visual autenticado
+  ainda dependem de amostras e da sessão do usuário.
+
+## Leitura delegada e automações — 06/12
+
+- A delegação 12A.3 vigente é para reconciliação técnica da Kawana.
+  A proposta local de leitura exige concessão ativa do proprietário para
+  um membro da unidade e é revogável. A RPC retorna candidatos da versão
+  atual, período e nome de origem. A instalação não concede acesso.
+  Nenhuma mudança de permissão foi aplicada ao Supabase.
+- A role autenticada do proprietário confirmou 96 indicadores, sem incremento
+  desde o recorte anterior: Kawana 14, FSC PF 22, FSC Consolidado 20, FSC
+  Offshore 8, IRPF - FSC 13 e Tributário 19. Lábia tem 16 documentos com texto.
+  O navegador automatizado segue indisponível para o aceite visual.
+- 03, 13B e 14 A/B seguem ativos. Execução 03 `40772` confirmou o cursor
+  Delta e zero mudanças. A trilha OneDrive/Supabase liga 30 documentos à
+  Rota A com ETag atual, incluindo o PDF da execução 13B `7699`.
+  Nenhum arquivo inédito passou pelo fluxo nesta verificação.
+- 13C sem elegibilidade: 58 planilhas e oito OCR esgotados. Os dois
+  workflows continuam inativos. A pasta Kawana já é monitorada. Ainda não há
+  subpasta de amostras registrada. O caminho de piloto proposto consta em
+  `NEXT_TASKS.md` e exige autorização do proprietário.
+
+## Plano 2.0 — apresentação e acesso em 05/12
+
+- O teste sob RLS da conta administradora delegada da Kawana retornou sete
+  unidades no catálogo, uma publicação da Kawana e zero documentos com
+  candidatos. O perfil proprietário retornou os 96 indicadores em revisão
+  já conferidos. As capturas não identificam a conta efetivamente usada.
+- Dashboard e Financeiro exibem um aviso de acesso à revisão e operam a
+  fonte oficial independentemente. O topo oculta cartões vazios e fluxo de
+  caixa quando faltam entradas e saídas reais. Os filtros da revisão usam
+  competências dos candidatos, incluindo os anos fiscais sem mês.
+- A apresentação usa perfis por unidade e mantém moedas e períodos
+  separados. Lábia mostra distribuição documental por ano e suas fontes.
+  A revisão tabular mantém referência à linha ou célula.
+- Sem original elegível em Spreadsheet e OCR. A Rota A continua processando
+  e registrando exceções no Supabase. Aceite visual na sessão original
+  ainda pendente.
+- A consulta de proveniência confirmou os PDFs das execuções 13B `7699`,
+  `3730` e `3728`, com candidatos posteriores da Rota A e a mesma ETag.
+  Essa evidência é de fontes já processadas. A entrada de uma versão inédita
+  ainda depende de um arquivo real elegível.
+
+## Finalização local — 05/12
+
+- A consulta com a role autenticada do proprietário confirmou os 77
+  candidatos iniciais mais 19 da Rota A (cinco IRPF - FSC e 14 Tributário).
+  Os 96 registros atuais são compatíveis com os gráficos. Uma conta sem
+  acesso consultou zero registros.
+- Dashboard e Financeiro disponibilizam seis unidades com gráficos em
+  revisão, separados por período, moeda e unidade. Setembro/2026 da Kawana
+  é a publicação oficial. Lábia permanece documental.
+- O Dashboard mostra trechos P1/P2 da unidade e período, em páginas de
+  quatro documentos. A RPC só devolve a prévia limitada a 4.000 caracteres.
+  Em Lábia, julho/2026 retornou duas prévias e ambas bloquearam origem incorreta.
+- 03, 13B e 14 ativos. Sem versões elegíveis no 13C (58 planilhas e oito OCR
+  com tentativas esgotadas). O OCR existente já trabalha página a página.
+  Reunir segmentos em um único texto mantém o teto global da persistência.
+  Ambos os 13C seguem inativos.
+- Navegador automatizado indisponível. O aceite visual autenticado segue
+  com o roteiro manual de `NEXT_TASKS.md`.
+
+## Persistência universal — 04/12
+
+- Migration `20261204154412` instalada. O piloto gravou 45 indicadores em
+  revisão, provenientes de 25 documentos. ETags e hashes da evidência
+  coincidiram, RLS passou e a repetição inseriu zero. O total de publicações
+  oficiais segue em uma competência.
+- FSC Consolidado: 20 (10 em 2025, 10 em 2026); FSC Offshore: oito
+  (três em 2025, cinco em 2026); FSC PF: quatro posições P2 (duas em 2025,
+  duas em 2026); IRPF - FSC: oito (cinco em 2011, três em 2015);
+  Tributário: cinco em 2025. As três DREs de Lábia seguem pesquisáveis,
+  sem evidência textual ou metadados que confirmem a moeda.
+- Workflow 14 publicado na versão `1fbe5406-5701-4f99-87e3-e9e8c9b48f31`.
+  O nó de famílias segue o processamento P1 da Rota A, com três documentos
+  por ciclo, o mesmo bloqueio da fila durável e as rotas existentes.
+  Primeiro lote incremental direto: três exceções, zero indicadores.
+  A execução agendada `37187` gravou mais três exceções, sem indicadores.
+  A versão anterior e o recorte do piloto estão no backup privado.
+- Migration de recuperação 13C `20261204154736` instalada. A reserva adicional
+  exige documento, ETag e SHA-256, preserva o contador original e registra
+  o job anterior. ETags dos seis originais verificadas antes e depois dos
+  downloads nas execuções `37184`, `37188` e `37191`.
+  Três planilhas são OOXML criptografadas em contêiner OLE. OCR retornou
+  `no_content` em dois PDFs e `content_limit` em um.
+  Zero tentativas adicionais reservadas. Spreadsheet e OCR seguem inativos.
+  O workflow temporário de diagnóstico foi arquivado.
+
 ## Sprint de conteúdo e automação — 03/12
 
 - Amostra das fontes com texto da ETag atual: FSC Consolidado, 20 valores

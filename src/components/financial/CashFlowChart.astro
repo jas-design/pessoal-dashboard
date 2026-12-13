@@ -11,7 +11,7 @@ interface Props {
 const { data = null } = Astro.props;
 ---
 
-<section class="cash-flow-section card">
+<section class="cash-flow-section card" data-cash-flow-section hidden>
   <div class="card__header">
     <div>
       <h2>Fluxo de caixa</h2>
@@ -71,6 +71,8 @@ const { data = null } = Astro.props;
   }
 
   function toggleEmptyState(isEmpty: boolean) {
+    const section = chartElement?.closest<HTMLElement>("[data-cash-flow-section]");
+    if (section) section.hidden = isEmpty;
     if (chartElement instanceof HTMLElement) {
       chartElement.hidden = isEmpty;
     }
@@ -81,7 +83,7 @@ const { data = null } = Astro.props;
   }
 
   function hasValidChartData(data: CashFlowChartData) {
-    return [data.inflows, data.outflows, data.balances].some((series) =>
+    return [data.inflows, data.outflows].some((series) =>
       series.some(isRealNumber)
     );
   }
@@ -139,6 +141,7 @@ const { data = null } = Astro.props;
         width: [0, 0, 3],
         curve: "smooth",
       },
+      markers: { size: balances.filter(isRealNumber).length === 1 ? 5 : 0 },
       plotOptions: {
         bar: {
           borderRadius: 7,

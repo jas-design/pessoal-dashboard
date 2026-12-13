@@ -3,6 +3,38 @@
 Estado consolidado em 2026-11-25. Nenhuma credencial ou cursor privado deve ser
 copiado para este documento.
 
+## Consumo local — 05/12/2026
+
+- O [plano 2.0](AUTOMATION_MVP_2_DAYS.md) é a referência para validar o caminho
+  OneDrive → n8n → Supabase → Dashboard. A tela distingue publicações
+  concedidas da leitura de candidatos, que as políticas atuais reservam
+  ao proprietário. A consulta do catálogo não concede permissão de revisão.
+- Proveniência por ETag confirmada para os PDFs 13B `7699`, `3730`, `3728`
+  e os candidatos correspondentes da Rota A. O aceite de novos originais
+  segue condicionado à elegibilidade de cada formato.
+
+- Dashboard e Financeiro leem candidatos da versão atual sob RLS, em
+  `document_mvp_text_results`, sem agregação entre unidades ou moedas.
+  Gráficos oficiais usam a publicação mensal aprovada.
+- Informações relevantes reutiliza `getDocumentsPage` para metadados de
+  quatro documentos P1/P2 e `document_text_preview` para trechos limitados.
+- A fila 14 segue em processamento incremental. Os 13C ficam inativos até
+  cada formato ter um piloto elegível. A saída da RPC atual é única por
+  documento, ainda que a rasterização OCR já seja feita por página.
+
+## Persistência universal — 04/12/2026
+
+- A migration `20261204154412` instalou o avaliador e o lote para
+  `service_role`. Workflow 14 chama o lote após a Rota A de textos P1.
+  O contrato reutiliza a trava da fila e grava ETag, unidade, período,
+  moeda, linha e natureza da evidência em `document_mvp_text_results`.
+- A migration `20261204154736` instalou a recuperação isolada do 13C.
+  Apenas o worker autorizado pode reservar a tentativa por ETag e finalizar
+  com o hash comprovado. O job original é preservado no histórico da recuperação.
+- Para reverter a integração universal do workflow 14, republicar a
+  versão `bc8e4f81-736e-4bf8-b16e-1d9fbd0dc4d7`. O piloto verificou os
+  hashes dentro da própria transação; uma divergência teria revertido o lote.
+
 ## Sprint local — 03/12/2026
 
 - O novo avaliador local trata extratos e consolidação patrimonial, DRE com

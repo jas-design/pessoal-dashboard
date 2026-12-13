@@ -3,7 +3,7 @@
   gap: var(--space-xl);
 }
 
-.financeiro-page > [data-financeiro-view] {
+.financeiro-page > [data-financeiro-view]:not([hidden]) {
   display: grid;
   gap: var(--space-xl);
 }
@@ -139,6 +139,10 @@ html[data-theme="light"] .financeiro-page select {
     cursor: pointer;
     display: inline-flex;
     align-items: center;
+
+    &[hidden] {
+      display: none;
+    }
 
     &.is-active,
     &:hover,

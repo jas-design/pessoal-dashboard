@@ -40,7 +40,9 @@ if (process.argv.includes("--historical-review")) {
       !/\.xlsx$/i.test(inputPath) || file.length > 25 * 1024 * 1024) {
     throw new Error("A revisão histórica exige um XLSX e o mapeamento Kawana v2.");
   }
-  const review = await reviewKawanaHistoricalWorkbook(file, { company, document, expectedPeriod: periodMonth });
+  const review = await reviewKawanaHistoricalWorkbook(file, { company, document, expectedPeriod: periodMonth }, {
+    allowItauInvestment2025: process.argv.includes("--kawana-itau-2025"),
+  });
   await mkdir(dirname(outputPath), { recursive: true });
   await writeFile(outputPath, `${JSON.stringify(review, null, 2)}\n`, "utf8");
   console.log(JSON.stringify({ status: review.status, verified: review.verified.length, review: review.review.length }));

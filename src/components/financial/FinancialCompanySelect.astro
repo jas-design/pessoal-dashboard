@@ -19,13 +19,17 @@ const { targetPath = "/dashboard", publishedOnly = false } = Astro.props;
 
 <script>
   import { getAccessibleFinancialCompanies } from "../../services/financial/companies";
+  import { writePeriodSelection } from "../../services/financial/period-selection";
 
   function navigateToCompany(container: HTMLElement, companyId: string) {
     const url = new URL(window.location.href);
     const periodSelect = document.querySelector<HTMLSelectElement>("#financial-period-select");
+    const unitOverview = container.dataset.publishedOnly === "true" &&
+      !["receber", "pagar", "movimentacoes"].includes(url.searchParams.get("view") ?? "");
 
-    // Preserve the period already visible when company filtering is enabled.
-    if (!url.searchParams.has("year") && !url.searchParams.has("month")) {
+    if (unitOverview && companyId !== url.searchParams.get("company")) {
+      writePeriodSelection(url.searchParams, "all");
+    } else if (!url.searchParams.has("year") && !url.searchParams.has("month")) {
       const periodMatch = periodSelect?.value.match(/^(\d{4})-(\d{2})$/);
 
       if (periodMatch) {

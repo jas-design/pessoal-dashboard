@@ -1,11 +1,9 @@
 ---
-import CashFlowChart from "../components/financial/CashFlowChart.astro";
+import RevenueExpenseChart from "../components/financial/RevenueExpenseChart.astro";
 import AutomationMvpStatus from "../components/documents/AutomationMvpStatus.astro";
 import FinancialCompanySelect from "../components/financial/FinancialCompanySelect.astro";
-import FinancialAccountsSection from "../components/financial/FinancialAccountsSection.astro";
-import FinancialIndicatorsSection from "../components/financial/FinancialIndicatorsSection.astro";
+import FinancialPeriodSelect from "../components/financial/FinancialPeriodSelect.astro";
 import FinancialMetricCard from "../components/financial/FinancialMetricCard.astro";
-import MonthlyFinancialSummary from "../components/financial/MonthlyFinancialSummary.astro";
 import DashboardLayout from "../layouts/DashboardLayout.astro";
 import { financialMetricCards } from "../services/financial/dashboard-metric-cards";
 import "../styles/pages/dashboard.scss";
@@ -15,16 +13,17 @@ const loadingSparklinePath = "M 0 36 L 240 36";
 
 <DashboardLayout
   title="Dashboard Financeiro"
-  subtitle="Resumo essencial dos indicadores que importam para sua leitura financeira."
-  showFinancialPeriod
+  subtitle="Indicadores e documentos por unidade."
 >
   <section class="dashboard-financial-controls" aria-label="Escopo financeiro">
     <FinancialCompanySelect targetPath="/dashboard" publishedOnly />
+    <FinancialPeriodSelect shared />
     <p data-dashboard-financial-status role="status" aria-live="polite">
       Verificando origem dos dados financeiros...
     </p>
   </section>
 
+  <div data-dashboard-official hidden>
   <section class="metrics-grid" id="dashboard-metrics-grid" aria-live="polite">
     {
       financialMetricCards.map((metric, index) => (
@@ -43,24 +42,22 @@ const loadingSparklinePath = "M 0 36 L 240 36";
     }
   </section>
 
-  <div class="financial-overview-grid">
-    <CashFlowChart />
-    <MonthlyFinancialSummary />
-  </div>
+  <RevenueExpenseChart />
 
-  <div class="financial-summary-grid">
-    <FinancialAccountsSection />
-    <FinancialIndicatorsSection />
   </div>
-  <AutomationMvpStatus />
+  <AutomationMvpStatus manageCandidateReaders />
 </DashboardLayout>
 
 <script>
   import { loadFinancialDashboard } from "../services/financial/dashboard-data";
 
+  function loadDashboard() {
+    void loadFinancialDashboard();
+  }
+
   if (document.readyState === "loading") {
-    document.addEventListener("DOMContentLoaded", loadFinancialDashboard, { once: true });
+    document.addEventListener("DOMContentLoaded", loadDashboard, { once: true });
   } else {
-    loadFinancialDashboard();
+    loadDashboard();
   }
 </script>

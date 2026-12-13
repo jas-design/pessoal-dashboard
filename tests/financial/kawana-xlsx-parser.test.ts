@@ -83,6 +83,86 @@ test("revisão histórica separa despesas e resultado conciliados de receita amb
   assert.equal(unknownSheet.review[0]?.reason, "unsupported_layout_or_period");
 });
 
+test("variante Itaú de 2025 valida três métricas mensais e retém o saldo bancário", async (t) => {
+  const book = new ExcelJS.Workbook();
+  const summary = book.addWorksheet("RESUMO KWM");
+  summary.getCell("A2").value = "30/06/2025";
+  summary.getCell("A11").value = "TOTAL";
+  const combined = book.addWorksheet("RECEITAS X DESPESAS KWN");
+  const income = book.addWorksheet("RECEITAS KWN");
+  const expense = book.addWorksheet("DESPESAS KWN");
+  const month = new Date(Date.UTC(2025, 5, 1));
+  for (const sheet of [combined, income, expense]) {
+    sheet.getCell("H4").numFmt = "mmm/yy";
+    sheet.getCell("H4").value = month;
+  }
+  combined.getCell("A6").value = "Resultado";
+  combined.getCell("H6").value = 70;
+  combined.getCell("A8").value = "Despesa";
+  combined.getCell("H8").value = -30;
+  combined.getCell("A20").value = "Receita";
+  combined.getCell("H20").value = 100;
+  income.getCell("H6").value = 100;
+  expense.getCell("H6").value = 30;
+  const bank = book.addWorksheet("Itaú Apl Kawana ");
+  bank.getCell("J4").value = "Saldo";
+  bank.getCell("B5").value = "Saldo até 31/05/2025";
+  bank.getCell("B6").value = "Saldo Final";
+  bank.getCell("J5").value = 500;
+  bank.getCell("J6").value = { formula: "J5", result: 500 };
+
+  const analyze = async (allowItauInvestment2025 = true, expectedPeriod = "2025-06") => reviewKawanaHistoricalWorkbook(
+    new Uint8Array(await book.xlsx.writeBuffer()), {
+      company: { id: null, name: "Kawana" },
+      document: { id: null, fileName: "controle.xlsx", etag: "e1" },
+      expectedPeriod,
+    }, { allowItauInvestment2025 }
+  );
+  const result = await analyze();
+  assert.equal(result.publishable, false);
+  assert.deepEqual(result.verified.map(({ metric, amountMinor, currency }) => [metric, amountMinor, currency]), [
+    ["expense", "3000", "BRL"], ["net_result", "7000", "BRL"], ["revenue", "10000", "BRL"],
+  ]);
+  assert.deepEqual(result.review.map(({ metric, reason }) => [metric, reason]),
+    [["cash_available", "bank_reconciliation_required"]]);
+  assert(result.review[0]?.sources.some(source => source.endsWith("!J6")));
+
+  await t.test("fica desativada por padrão e rejeita competência divergente", async () => {
+    assert.equal((await analyze(false)).review[0]?.reason, "unsupported_layout_or_period");
+    assert.equal((await analyze(true, "2025-05")).verified.length, 0);
+  });
+  await t.test("rejeita movimentação adicional e resultado de saldo incompatível", async () => {
+    bank.getCell("J7").value = 1;
+    assert.equal((await analyze()).review[0]?.reason, "unverified_bank_sheet_layout");
+    bank.getCell("J7").value = null;
+    bank.getCell("J6").value = { formula: "J5", result: 501 };
+    assert.equal((await analyze()).verified.length, 0);
+    bank.getCell("J5").value = 0;
+    bank.getCell("J6").value = { formula: "J5", result: 0 };
+    assert.equal((await analyze()).verified.length, 3);
+  });
+  await t.test("rejeita dependência direta, nome definido e vínculo externo usado", async () => {
+    for (const formula of ["'Itaú Apl Kawana '!J5", 'INDIRECT("J5")', "[1]Bank!A1"]) {
+      combined.getCell("H6").value = { formula, result: 70 };
+      assert.equal((await analyze()).review[0]?.reason, "unverifiable_bank_dependencies");
+    }
+    book.definedNames.add("'Itaú Apl Kawana '!$J$5", "SaldoInvestimento");
+    combined.getCell("H6").value = { formula: "SaldoInvestimento", result: 70 };
+    assert.equal((await analyze()).review[0]?.reason, "unverifiable_bank_dependencies");
+    combined.getCell("H6").value = 70;
+  });
+  await t.test("rejeita cabeçalho acumulado, moeda divergente e receita desconciliada", async () => {
+    combined.getCell("H4").value = "2025-06 acumulado";
+    assert.equal((await analyze()).review[0]?.reason, "unverified_monthly_headers");
+    combined.getCell("H4").value = month;
+    combined.getCell("H20").numFmt = '"USD" #,##0.00';
+    assert(!(await analyze()).verified.some(fact => fact.metric === "revenue"));
+    combined.getCell("H20").numFmt = "General";
+    income.getCell("H6").value = 101;
+    assert.deepEqual((await analyze()).verified.map(fact => fact.metric), ["expense"]);
+  });
+});
+
 const SHEETS = [
   "CAPA", "Resumo", "Fluxo de Caixa 2026", "ATIVO X PASSIVO KWN",
   "ATIVOS KWN", "PASSIVO KWN", "RECEITAS KWN", "DESPESAS KWN",

@@ -1058,9 +1058,7 @@ const historicalCoverProfiles = new Map<string, readonly string[]>([
   [normalizeSheetName("Capa Relatório2"), ["L22", "A37", "A38"]],
 ]);
 
-async function historicalCoverException(workbook: ExcelJS.Workbook, input: Uint8Array, extraSheets: Worksheet[]) {
-  if (extraSheets.length === 0) return null;
-  const coverNames = extraSheets.map(sheet => normalizeSheetName(sheet.name));
+function historicalCoverException(extraSheets: Worksheet[]) {
   for (const sheet of extraSheets) {
     const allowedCells = historicalCoverProfiles.get(normalizeSheetName(sheet.name));
     if (!allowedCells) return "unsupported_layout_or_period";
@@ -1077,7 +1075,11 @@ async function historicalCoverException(workbook: ExcelJS.Workbook, input: Uint8
     }));
     if (!valid || textCells > 2) return "unexpected_cover_content";
   }
+  return null;
+}
 
+async function historicalDependencyException(workbook: ExcelJS.Workbook, input: Uint8Array, sheetNames: string[]) {
+  if (!sheetNames.length) return null;
   // ExcelJS can discard named formulas that are not simple ranges. Check the workbook XML as well.
   const archive = await JSZip.loadAsync(input);
   const workbookXml = await archive.file("xl/workbook.xml")?.async("string");
@@ -1097,7 +1099,8 @@ async function historicalCoverException(workbook: ExcelJS.Workbook, input: Uint8
     sheet.eachRow(row => row.eachCell(cell => {
       if (!independent || !cell.formula) return;
       const formula = normalizeSheetName(cell.formula.replace(/"(?:""|[^"])*"/g, ""));
-      if (coverNames.some(name => formula.includes(`${name}'!`) || formula.includes(`${name}!`)) ||
+      const sheetFormula = formula.replace(/\s*('?)\s*!/g, "$1!");
+      if (sheetNames.some(name => sheetFormula.includes(`${name}'!`) || sheetFormula.includes(`${name}!`)) ||
           namedReferences.some(reference => reference.test(formula)) ||
           /\b(?:indirect|evaluate|get\.cell|sheet|sheets)\s*\(|_xlnm\.|'[^']*:[^']*'!|[\w.]+\s*:\s*[\w.]+!|\[[^\]]+\]|(?:file|https?):/i.test(formula)) {
         independent = false;
@@ -1107,7 +1110,34 @@ async function historicalCoverException(workbook: ExcelJS.Workbook, input: Uint8
   return independent ? null : "unverifiable_cover_dependencies";
 }
 
-export async function reviewKawanaHistoricalWorkbook(input: Uint8Array, context: ParserContext) {
+function verifyItauInvestmentCarryForward(sheet: Worksheet, period: string) {
+  const [year, month] = period.split("-").map(Number);
+  const priorDay = new Date(Date.UTC(year!, month! - 1, 0));
+  const priorLabel = `Saldo até ${String(priorDay.getUTCDate()).padStart(2, "0")}/${String(priorDay.getUTCMonth() + 1).padStart(2, "0")}/${priorDay.getUTCFullYear()}`;
+  if (cellText(sheet, "J4") !== "Saldo" || cellText(sheet, "B5") !== priorLabel ||
+      cellText(sheet, "B6") !== "Saldo Final") return false;
+  const opening = readCell(sheet.getCell("J5"));
+  const closing = sheet.getCell("J6");
+  // ExcelJS can omit a cached zero from the formula value object.
+  if (opening.kind !== "number" || opening.formula || typeof closing.result !== "number" ||
+      closing.formula !== "J5" || closing.result !== opening.value ||
+      !Number.isSafeInteger(toMinorUnits(opening.value as number))) return false;
+  let onlyKnownCells = true;
+  sheet.eachRow(row => row.eachCell(cell => {
+    if (cell.type === ExcelJS.ValueType.Merge) return;
+    const value = readCell(cell);
+    if (value.kind === "blank" && !cell.formula) return;
+    if (cell.address === "J5" || cell.address === "J6") return;
+    if (!/^(?:A[12]|[A-J]4|B[56])$/.test(cell.address) || value.kind !== "text" || cell.formula) onlyKnownCells = false;
+  }));
+  return onlyKnownCells;
+}
+
+export async function reviewKawanaHistoricalWorkbook(
+  input: Uint8Array,
+  context: ParserContext,
+  options: { allowItauInvestment2025?: boolean } = {},
+) {
   const period = context.expectedPeriod ?? "";
   if (!/^20\d{2}-(0[1-9]|1[0-2])$/.test(period) || !context.company.name.trim()) {
     throw new Error("Empresa e competência válidas são necessárias para a revisão histórica.");
@@ -1117,6 +1147,9 @@ export async function reviewKawanaHistoricalWorkbook(input: Uint8Array, context:
   const allowed = expectedConsolidatedSheets(Number(period.slice(0, 4))).map(normalizeSheetName);
   const names = workbook.worksheets.map(sheet => normalizeSheetName(sheet.name));
   const extraSheets = workbook.worksheets.filter(sheet => !allowed.includes(normalizeSheetName(sheet.name)));
+  const investment = options.allowItauInvestment2025 && /^2025-0[1-6]$/.test(period) &&
+    normalizeSheetName(context.company.name) === "kawana"
+    ? extraSheets.find(sheet => normalizeSheetName(sheet.name) === "itaú apl kawana") : undefined;
   const combined = findSheet(workbook, "RECEITAS X DESPESAS KWN");
   const revenue = findSheet(workbook, "RECEITAS KWN");
   const expense = findSheet(workbook, "DESPESAS KWN");
@@ -1130,16 +1163,40 @@ export async function reviewKawanaHistoricalWorkbook(input: Uint8Array, context:
       new Set(names).size !== names.length) {
     return { ...base, verified: [], review: [{ metric: "all", reason: "unsupported_layout_or_period", sources: [] }] };
   }
-  const coverException = await historicalCoverException(workbook, input, extraSheets);
+  const coverException = historicalCoverException(extraSheets.filter(sheet => sheet !== investment));
   if (coverException) return { ...base, verified: [], review: [{ metric: "all", reason: coverException, sources: [] }] };
+  if (investment && !verifyItauInvestmentCarryForward(investment, period)) {
+    return { ...base, verified: [], review: [{ metric: "all", reason: "unverified_bank_sheet_layout", sources: [investment.name] }] };
+  }
+  const dependencyException = await historicalDependencyException(workbook, input,
+    extraSheets.map(sheet => normalizeSheetName(sheet.name)));
+  if (dependencyException) {
+    return { ...base, verified: [], review: [{
+      metric: "all", reason: investment && dependencyException === "unverifiable_cover_dependencies"
+        ? "unverifiable_bank_dependencies" : dependencyException, sources: investment ? [investment.name] : [],
+    }] };
+  }
 
   const combinedColumn = findUniqueMonthlyColumn(combined, period);
   if (!combinedColumn) return { ...base, verified: [], review: [{ metric: "all", reason: "ambiguous_combined_period", sources: [combined.name] }] };
   const revenueColumn = findUniqueMonthlyColumn(revenue, period);
   const expenseColumn = findUniqueMonthlyColumn(expense, period);
+  if (investment && !(revenueColumn && expenseColumn &&
+      [{ sheet: combined, column: combinedColumn }, { sheet: revenue, column: revenueColumn }, { sheet: expense, column: expenseColumn }]
+        .every(({ sheet, column }) => {
+          const header = readCell(sheet.getCell(`${column}4`));
+          return header.kind === "date" && periodFromValue(header.value) === period;
+        }))) {
+    return { ...base, verified: [], review: [{
+      metric: "all", reason: "unverified_monthly_headers", sources: [combined.name, revenue.name, expense.name],
+    }] };
+  }
   const label = (sheet: Worksheet, cell: string) => normalizeSheetName(cellText(sheet, cell));
   const amount = (sheet: Worksheet, cell: string) => {
-    const reading = readNumericCell(sheet.getCell(cell));
+    const sourceCell = sheet.getCell(cell);
+    const reading = readNumericCell(sourceCell);
+    if (investment && (reading?.reading.kind !== "number" ||
+        /\p{Sc}|\b[A-Z]{3}\b/u.test((sourceCell.numFmt ?? "").replace(/R\$|\bBRL\b/gi, "")))) return null;
     const minor = reading ? toMinorUnits(reading.value) : NaN;
     return Number.isSafeInteger(minor) ? minor : null;
   };
@@ -1173,6 +1230,8 @@ export async function reviewKawanaHistoricalWorkbook(input: Uint8Array, context:
   if (resultMatches && revenueRows.length === 1 && amount(combined, `${combinedColumn}${revenueRows[0]}`) === detailRevenue) {
     verified.push({ metric: "revenue", amountMinor: String(detailRevenue), currency: "BRL", source: revenueSources[0]!, checks: [revenueDetailSource] });
   } else review.push({ metric: "revenue", reason: revenueRows.length > 1 ? "ambiguous_revenue_source" : "revenue_reconciliation_missing", sources: revenueSources });
-  review.push({ metric: "cash_available", reason: "bank_reconciliation_required", sources: cashRows.map(row => address(summary, `B${row}`)) });
+  const cashSources = cashRows.map(row => address(summary, `B${row}`));
+  if (investment) cashSources.push(address(investment, "J5"), address(investment, "J6"));
+  review.push({ metric: "cash_available", reason: "bank_reconciliation_required", sources: cashSources });
   return { ...base, verified, review };
 }

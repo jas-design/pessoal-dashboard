@@ -1,7 +1,7 @@
 # FABIO Dashboard — MVP de automação em dois dias
 
 **Versão:** 1.0 — 29/11/2026  
-**Status:** plano de implementação; não representa implantação concluída.  
+**Status:** histórico de 29/11/2026. O plano vigente está em [AUTOMATION_MVP_2_DAYS.md](AUTOMATION_MVP_2_DAYS.md).
 **Objetivo:** disponibilizar dados úteis de todas as pastas do OneDrive no Dashboard, com automação contínua, sem exigir cobertura perfeita na primeira entrega.
 
 ## 1. Decisões do MVP
@@ -108,6 +108,6 @@ Prazo é timebox do MVP, não garantia de processar todos os arquivos ou descobr
 
 Agrupar autorizações de produção para cadastro e classificação, migrations necessárias, atualização/ativação de filas, processamento histórico limitado, deploy e revisão/publicação financeira. Não interpretar autorização de extração como autorização de publicação. Preservar RLS, membership e segregação de dados pessoais. Usar backup, dry-run, lotes controlados e rollback por componente. Evitar armazenar credenciais, valores privados e manifestos reais em repositório público.
 
-Salvar este documento no repositório como `docs/AUTOMATION_MVP_2_DAYS.md`. Atualizar `docs/STATUS.md`, `docs/NEXT_TASKS.md`, `docs/INTEGRATIONS.md` e `docs/PROJECT_MAP.md` somente com mudanças efetivas. Atualizar Graphify quando disponível. Disponibilizar no Dashboard privado, em Configurações/Ajuda ou seção equivalente, um resumo sanitizado das regras, cobertura, fontes e estado da automação. Manter cópia do documento na pasta do projeto.
+Preservar este documento como histórico. O plano vigente e as referências de continuidade estão em [AUTOMATION_MVP_2_DAYS.md](AUTOMATION_MVP_2_DAYS.md).
 
 **Baseline da análise anterior:** 4.727 documentos ativos, 4.284 com texto, 792 planilhas, 106 candidatos a relatórios gerenciais na Kawana. São contagens de catálogo, não de indicadores validados. Reconsultar somente o necessário antes de executar.

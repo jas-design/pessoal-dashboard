@@ -1,0 +1,79 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "Proposta de indicador documental para revisão",
+  "description": "Validação estrutural da proposta. A conferência determinística com o documento e o ETag vigentes continua obrigatória.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["company_id", "unit", "document_type", "document_id", "source_etag", "metric", "amount", "currency", "period", "evidence", "state"],
+  "properties": {
+    "company_id": { "type": "string", "format": "uuid" },
+    "unit": { "type": "string", "minLength": 1 },
+    "document_type": {
+      "enum": ["balance_sheet", "trial_balance", "investment_position", "account_statement", "income_statement", "tax_statement"]
+    },
+    "document_id": { "type": "string", "format": "uuid" },
+    "source_etag": { "type": "string", "minLength": 1 },
+    "metric": {
+      "enum": ["equity", "net_worth", "consolidated_wealth", "investment_gross_balance", "investment_account_value", "investment_equity_gross_subtotal", "cash_balance", "net_revenue", "total_expense", "operating_expense", "net_result", "taxable_income", "tax_withheld", "income_tax_due", "income_tax_balance_due", "tax_refund"]
+    },
+    "amount": {
+      "type": "string",
+      "description": "Decimal canônico em unidades da moeda, sem arredondamento e sem separador de milhares.",
+      "maxLength": 24,
+      "pattern": "^-?(0|[1-9][0-9]*)(\\.[0-9]+)?$"
+    },
+    "currency": { "enum": ["BRL", "USD"] },
+    "period": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["year", "period_kind"],
+      "properties": {
+        "year": { "type": "integer", "minimum": 1900, "maximum": 2099 },
+        "month": { "type": "integer", "minimum": 1, "maximum": 12 },
+        "period_kind": { "enum": ["position", "monthly", "annual", "cumulative"] },
+        "as_of": { "type": "string", "format": "date" },
+        "starts_on": { "type": "string", "format": "date" }
+      },
+      "allOf": [
+        {
+          "if": { "properties": { "period_kind": { "enum": ["position", "cumulative"] } } },
+          "then": { "required": ["month", "as_of"] }
+        },
+        {
+          "if": { "properties": { "period_kind": { "const": "cumulative" } } },
+          "then": { "required": ["starts_on"] },
+          "else": { "not": { "required": ["starts_on"] } }
+        },
+        {
+          "if": { "properties": { "period_kind": { "const": "monthly" } } },
+          "then": { "required": ["month"] }
+        }
+      ]
+    },
+    "evidence": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["document_type", "metric", "value", "currency", "period", "nature"],
+      "properties": {
+        "document_type": { "$ref": "#/$defs/anchor" },
+        "metric": { "$ref": "#/$defs/anchor" },
+        "value": { "$ref": "#/$defs/anchor" },
+        "currency": { "$ref": "#/$defs/anchor" },
+        "period": { "$ref": "#/$defs/anchor" },
+        "nature": { "$ref": "#/$defs/anchor" }
+      }
+    },
+    "state": { "const": "candidate" }
+  },
+  "$defs": {
+    "anchor": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["line", "text"],
+      "properties": {
+        "line": { "type": "integer", "minimum": 1 },
+        "text": { "type": "string", "minLength": 1, "maxLength": 500 }
+      }
+    }
+  }
+}

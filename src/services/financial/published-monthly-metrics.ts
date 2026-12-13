@@ -132,6 +132,9 @@ async function getPublicationState(companyId: string, year: number, month: numbe
   });
 
   if (error) {
+    // Publication access and technical review access can differ for the same user.
+    if (error.code === "42501" ||
+        (error.code === "P0001" && error.message === "Empresa inexistente ou nao autorizada")) return "missing";
     throw new Error(error.message);
   }
 
@@ -143,14 +146,16 @@ async function getPublicationState(companyId: string, year: number, month: numbe
 export async function getPublishedMonthlyMetrics(
   companyId: string,
   year: number,
-  month: number
+  month: number,
+  oneDriveOnly = false,
 ) {
-  const { data, error } = await supabase
+  let query = supabase
     .from("financial_monthly_metrics_published")
-    .select(publishedColumns)
+    .select(oneDriveOnly ? `${publishedColumns},documents!inner(provider)` : publishedColumns)
     .eq("company_id", companyId)
-    .eq("period_month", periodMonth(year, month))
-    .maybeSingle()
+    .eq("period_month", periodMonth(year, month));
+  if (oneDriveOnly) query = query.eq("documents.provider", "onedrive");
+  const { data, error } = await query.maybeSingle()
     .overrideTypes<PublishedMonthlyMetricsRow | null, { merge: false }>();
 
   if (error) {
@@ -169,18 +174,33 @@ export async function getPublishedMonthlyMetrics(
   );
 }
 
-export async function getPublishedFinancialPeriods(companyId: string) {
-  const { data, error } = await supabase
+export async function getPublishedFinancialPeriods(companyId: string, oneDriveOnly = false) {
+  let query = supabase
     .from("financial_monthly_metrics_published")
-    .select("period_month")
-    .eq("company_id", companyId)
-    .order("period_month", { ascending: false });
+    .select(oneDriveOnly ? "period_month,documents!inner(provider)" : "period_month")
+    .eq("company_id", companyId);
+  if (oneDriveOnly) query = query.eq("documents.provider", "onedrive");
+  const { data, error } = await query.order("period_month", { ascending: false })
+    .overrideTypes<{ period_month: string }[], { merge: false }>();
 
   if (error) {
     throw new Error(error.message);
   }
 
-  return (data ?? []).map((item) => periodFromDate(item.period_month as string));
+  return (data ?? []).map((item) => periodFromDate(item.period_month));
+}
+
+export async function getPublishedMetricsInRange(companyId: string, first: FinancialPeriod, last: FinancialPeriod) {
+  const { data, error } = await supabase.from("financial_monthly_metrics_published")
+    .select(`${publishedColumns},documents!inner(provider)`)
+    .eq("company_id", companyId)
+    .eq("documents.provider", "onedrive")
+    .gte("period_month", periodMonth(first.year, first.month))
+    .lte("period_month", periodMonth(last.year, last.month))
+    .order("period_month", { ascending: true })
+    .overrideTypes<PublishedMonthlyMetricsRow[], { merge: false }>();
+  if (error) throw new Error(error.message);
+  return (data ?? []).map(toPublishedMetrics);
 }
 
 export async function getPublishedMetricHistory(

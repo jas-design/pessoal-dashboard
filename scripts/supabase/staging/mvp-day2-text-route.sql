@@ -49,7 +49,7 @@ begin
      where c.id=d.id and c.priority='P1' and c.route='reuse_text' and c.unit_bound
      offset 0
    ) v
-   where d.owner_id=p_owner_id and not d.is_deleted and d.processing_status='completed'
+   where d.owner_id=p_owner_id and d.provider='onedrive' and not d.is_deleted and d.processing_status='completed'
      and (p_document_ids is null or d.id=any(p_document_ids))
      and d.metadata->'text_ingestion'->>'source_etag'=d.source_etag
      and not exists(select 1 from public.document_mvp_text_results r

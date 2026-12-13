@@ -1,48 +1,63 @@
 ---
 import "../../styles/pages/dashboard.scss";
+
+interface Props {
+  manageCandidateReaders?: boolean;
+}
+
+const { manageCandidateReaders = false } = Astro.props;
 ---
-<section class="dashboard-automation-status" data-automation-status aria-labelledby="automation-status-title">
-  <h2 id="automation-status-title">Cobertura da automação</h2>
-  <p data-automation-coverage role="status">Carregando cobertura do catálogo…</p>
-  <p>Os gráficos financeiros usam publicações aprovadas da unidade selecionada.</p>
-  <details>
-    <summary>Documentação e próxima versão</summary>
-    <h3>Como consultar os dados</h3>
-    <p>O Dashboard funciona localmente em localhost:4321. O n8n e os workers continuam na Hostinger e os dados no Supabase. A publicação do frontend fica para uma etapa posterior.</p>
-    <p>Selecione uma unidade e uma competência para consultar os indicadores oficiais. Em Documentos, use também o filtro por categoria e a busca no conteúdo.</p>
-    <p>Os candidatos históricos mostram métricas verificadas no XLSX original, com competência e célula de origem. Eles ficam em revisão até a aprovação da competência.</p>
-    <h3>Como a automação seleciona documentos</h3>
-    <p>A automação prioriza documentos P1. P2 complementa a análise e P3 permanece no catálogo. O processamento reaproveita o texto da versão atual e confere a competência, a origem e o layout antes de registrar métricas.</p>
-    <h3>Pendências da próxima versão</h3>
-    <ul>
-      <li>Ampliar a cobertura financeira por unidade e competência.</li>
-      <li>Validar o 13C de planilhas e OCR quando houver candidatos elegíveis para piloto.</li>
-      <li>Reconciliar janeiro a agosto de 2026 após a autorização de Fabio.</li>
-      <li>Tratar os layouts históricos incompatíveis que ficaram em exceção.</li>
-    </ul>
+<section class="dashboard-automation-status" data-automation-status data-dashboard-overview={manageCandidateReaders} aria-labelledby="automation-status-title">
+  <h2 id="automation-status-title" data-automation-profile-title>Indicadores em revisão</h2>
+  <p data-automation-candidate-status role="status">Carregando indicadores…</p>
+  <div class="unit-review-kpis" data-automation-review-kpis hidden></div>
+  <div class="unit-review-charts" data-automation-position-charts hidden></div>
+  <div data-automation-documentary-chart hidden></div>
+  <details data-automation-candidate-details open={!manageCandidateReaders} hidden>
+    <summary>Indicadores por competência</summary>
+    <div class="unit-review-table">
+      <table>
+        <thead><tr><th scope="col">Período</th><th scope="col">Indicador</th><th scope="col">Valor</th><th scope="col">Origem</th></tr></thead>
+        <tbody data-automation-candidates></tbody>
+      </table>
+    </div>
   </details>
-  <details data-automation-category-details>
-    <summary>Documentos por ano e categoria</summary>
-    <p data-automation-category-status role="status"></p>
-    <table data-automation-category-table hidden>
-      <thead><tr><th scope="col">Ano</th><th scope="col">Categoria</th><th scope="col">Documentos</th></tr></thead>
-      <tbody></tbody>
-    </table>
+  <section data-dashboard-texts aria-labelledby="dashboard-texts-title">
+    <h3 id="dashboard-texts-title">Fontes documentais</h3>
+    <label hidden data-dashboard-texts-dre-filter><input type="checkbox" data-dashboard-texts-dre /> Somente DREs</label>
+    <p data-dashboard-texts-status role="status">Selecione uma unidade para consultar os documentos.</p>
+    <div class="dashboard-relevant-texts" data-dashboard-texts-items></div>
+    <nav class="dashboard-relevant-texts-pagination" aria-label="Páginas de fontes documentais" data-dashboard-texts-pagination hidden>
+      <button type="button" class="button-small" data-dashboard-texts-previous>Anterior</button>
+      <button type="button" class="button-small" data-dashboard-texts-next>Próxima</button>
+    </nav>
+    <a href="/documentos/?priority=text" data-automation-documents-link>Ver documentos</a>
+  </section>
+  <details class="unit-coverage">
+    <summary>Cobertura e acesso</summary>
+    <p data-automation-coverage role="status">Carregando cobertura…</p>
+    <details data-automation-category-details>
+      <summary>Documentos por ano e categoria</summary>
+      <p data-automation-category-status role="status"></p>
+      <table data-automation-category-table hidden>
+        <thead><tr><th scope="col">Ano</th><th scope="col">Categoria</th><th scope="col">Documentos</th></tr></thead>
+        <tbody></tbody>
+      </table>
+    </details>
+    {manageCandidateReaders && (
+      <details data-automation-reader-admin hidden>
+        <summary>Gerir leitura de candidatos</summary>
+        <form data-automation-reader-form>
+          <label>Conta vinculada
+            <select name="reader" required><option value="">Selecione a conta</option></select>
+          </label>
+          <button type="submit" value="grant" class="button-small">Conceder leitura</button>
+          <button type="submit" value="revoke" class="button-small">Revogar leitura</button>
+        </form>
+        <p data-automation-reader-status role="status"></p>
+      </details>
+    )}
   </details>
-  <fieldset data-automation-review-filters hidden>
-    <legend>Filtrar dados em revisão</legend>
-    <label>Ano <select data-automation-review-year><option value="">Todos</option></select></label>
-    <label>Mês <select data-automation-review-month><option value="">Todos</option>{Array.from({ length: 12 }, (_, i) => <option value={String(i + 1)}>{String(i + 1).padStart(2, "0")}</option>)}</select></label>
-  </fieldset>
-  <h3>Indicadores candidatos em revisão</h3>
-  <p data-automation-candidate-status role="status">Carregando estado da revisão…</p>
-  <div data-automation-position-charts hidden></div>
-  <ul data-automation-candidates hidden></ul>
-  <h3>Histórico financeiro em revisão</h3>
-  <p data-automation-historical-status role="status">Carregando relatórios históricos…</p>
-  <div class="historical-review-charts" data-automation-historical-charts hidden></div>
-  <div data-automation-historical hidden></div>
-  <a href="/documentos/?priority=text" data-automation-documents-link>Pesquisar textos P1 e P2</a>
 </section>
 
 <script>

@@ -1,4 +1,5 @@
 import supabase from '../../lib/supabase/browser';
+import { periodKey, readLabiaDreContext } from '../financial/period-selection';
 
 const METADATA_PAGE_SIZE = 1000;
 
@@ -93,6 +94,32 @@ export interface DocumentPage {
   pageSize: number;
 }
 
+export function getCatalogPeriod(item: Pick<DocumentCatalogItem, "period_year" | "period_month" | "metadata">) {
+  const labels = item.metadata?.automation_mvp as { year?: unknown; month?: unknown } | undefined;
+  const year = item.period_year ?? labels?.year;
+  return periodKey(year, item.period_month ?? labels?.month) || periodKey(year);
+}
+
+export async function getDocumentPeriods(companyId: string) {
+  const periods = new Set<string>();
+  const pageSize = 500;
+  for (let from = 0; ; from += pageSize) {
+    const { data, error } = await supabase.from("documents")
+      .select("period_year, period_month, classified_year:metadata->automation_mvp->>year, classified_month:metadata->automation_mvp->>month")
+      .eq("company_id", companyId).eq("provider", "onedrive").eq("is_deleted", false)
+      .order("id").range(from, from + pageSize - 1);
+    if (error) throw error;
+    for (const row of data) {
+      const year = row.period_year ?? row.classified_year;
+      const annual = periodKey(year);
+      if (annual) periods.add(annual);
+      const month = periodKey(year, row.period_month ?? row.classified_month);
+      if (month && month !== annual) periods.add(month);
+    }
+    if (data.length < pageSize) return [...periods];
+  }
+}
+
 export interface DocumentFilters {
   source?: 'supabase' | 'google_drive';
   category?: string;
@@ -168,7 +195,9 @@ export async function getDocumentsPage(
     query = query.or(`period_year.eq.${filters.year},and(period_year.is.null,metadata->automation_mvp->>year.eq.${filters.year})`);
   }
   if (filters.month && /^(?:[1-9]|1[0-2])$/.test(filters.month)) {
-    query = query.or(`period_month.eq.${filters.month},and(period_month.is.null,metadata->automation_mvp->>month.eq.${filters.month})`);
+    const month = filters.month.padStart(2, "0");
+    const classified = month === filters.month ? month : `${filters.month},${month}`;
+    query = query.or(`period_month.eq.${filters.month},and(period_month.is.null,metadata->automation_mvp->>month.in.(${classified}))`);
   }
   if (filters.processingStatus) {
     query = query.eq('processing_status', filters.processingStatus);
@@ -231,6 +260,22 @@ export async function getDocumentText(item: DocumentCatalogItem) {
     .maybeSingle<{ excerpt: string | null; truncated: boolean | null }>();
   if (error) throw new Error('Não foi possível carregar o texto extraído.');
   return { text: data?.excerpt ?? '', truncated: data?.truncated === true };
+}
+
+export async function getLabiaDres(companyId: string) {
+  const pageSize = 20;
+  const reports = [];
+  for (let page = 1; ; page += 1) {
+    const { items, total } = await getDocumentsPage({
+      companyId, page, pageSize, source: "onedrive", priorityTextsOnly: true,
+      search: "Demonstração do resultado", searchContent: true,
+    });
+    reports.push(...await Promise.all(items.map(async item => {
+      const preview = await getDocumentText(item).catch(() => null);
+      return { item, preview, context: preview && readLabiaDreContext(preview.text) };
+    })));
+    if (page * pageSize >= total || items.length < pageSize) return reports;
+  }
 }
 
 export async function getOneDriveFolders(): Promise<OneDriveFolder[]> {

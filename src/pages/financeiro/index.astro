@@ -16,7 +16,7 @@ import "../../styles/pages/financial.scss";
 >
   <section class="financeiro-page" data-financeiro-page>
     <div class="financeiro-page__toolbar" aria-label="Controles financeiros">
-      <FinancialPeriodSelect targetPath="/financeiro" shortYear />
+      <FinancialPeriodSelect targetPath="/financeiro" shortYear shared />
 
       <FinancialCompanySelect targetPath="/financeiro" publishedOnly />
 
@@ -24,15 +24,17 @@ import "../../styles/pages/financial.scss";
 
     <nav class="financial-page-tabs" aria-label="Secoes financeiras">
       <a href="/financeiro" data-financeiro-view-link="overview">Visao geral</a>
-      <a href="/financeiro?view=receber" data-financeiro-view-link="receber">
+      <a href="/financeiro?view=receber" data-financeiro-view-link="receber" data-financeiro-operational-link hidden>
         A receber
       </a>
-      <a href="/financeiro?view=pagar" data-financeiro-view-link="pagar">
+      <a href="/financeiro?view=pagar" data-financeiro-view-link="pagar" data-financeiro-operational-link hidden>
         A pagar
       </a>
       <a
         href="/financeiro?view=movimentacoes"
         data-financeiro-view-link="movimentacoes"
+        data-financeiro-operational-link
+        hidden
       >
         Movimentacoes
       </a>
@@ -42,6 +44,9 @@ import "../../styles/pages/financial.scss";
     <p class="financeiro-data-status" data-financeiro-data-status role="status" hidden></p>
 
     <div data-financeiro-view="overview">
+      <div data-financeiro-official hidden>
+      <details>
+      <summary>Contas a pagar, a receber e vencimentos</summary>
       <section class="receivables-aging-card card">
         <div class="card__header">
           <div>
@@ -88,11 +93,6 @@ import "../../styles/pages/financial.scss";
         </div>
       </section>
 
-      <div class="financeiro-cash-grid">
-        <CashFlowChart />
-        <MonthlySummaryCard />
-      </div>
-
       <section class="financeiro-accounts-grid" aria-label="Contas">
         <AccountSummaryCard
           title="Contas a receber"
@@ -105,8 +105,15 @@ import "../../styles/pages/financial.scss";
           openCountKey="accounts_payable_open_count"
         />
       </section>
+      </details>
+
+      <div class="financeiro-cash-grid">
+        <CashFlowChart />
+        <MonthlySummaryCard />
+      </div>
 
       <RevenueExpenseChart />
+      </div>
     </div>
 
     <section class="financeiro-operational-card card" data-financeiro-view="receber" hidden>

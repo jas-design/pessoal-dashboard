@@ -1,5 +1,6 @@
 .dashboard-financial-controls {
   display: flex;
+  flex-wrap: wrap;
   align-items: flex-end;
   justify-content: space-between;
   gap: 18px;
@@ -24,19 +25,99 @@
 }
 
 .dashboard-automation-status {
-  margin-block: 28px;
-  padding: 20px;
-  border: 1px solid var(--color-border-light);
-  border-radius: 12px;
+  margin-block: 24px;
+  display: grid;
+  gap: 14px;
 
   summary { cursor: pointer; }
   a { text-decoration: underline; }
 
-  details { margin-block: 12px; overflow-wrap: anywhere; }
-  th, td { padding: 4px 12px 4px 0; text-align: left; }
+  details { overflow-wrap: anywhere; }
+  th, td { padding: 8px 12px; text-align: left; }
   fieldset { margin-block: 16px; }
   fieldset > label { margin-inline-end: 12px; }
 }
+
+.unit-review-kpis:not([hidden]), .unit-review-charts:not([hidden]) {
+  display: grid;
+  gap: 12px;
+}
+
+.unit-review-kpis {
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 13rem), 1fr));
+  > div {
+    display: grid;
+    align-content: start;
+    gap: 4px;
+    padding: 12px 14px;
+    border: 1px solid var(--color-border-light);
+    border-radius: 10px;
+    background: var(--surface-card);
+  }
+  strong { font-size: 1.3rem; font-variant-numeric: tabular-nums; }
+  small { color: var(--text-secondary); }
+}
+
+.unit-review-charts {
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 24rem), 1fr));
+  section {
+    min-width: 0;
+    padding: 12px;
+    border: 1px solid var(--color-border-light);
+    border-radius: 10px;
+    background: var(--surface-card);
+  }
+  h3 { margin: 0; font-size: 1rem; }
+}
+
+.unit-review-table {
+  overflow-x: auto;
+  margin-block-start: 8px;
+  table { width: 100%; border-collapse: collapse; }
+  th, td { border-bottom: 1px solid var(--color-border-light); }
+  td:nth-child(3) { white-space: nowrap; font-variant-numeric: tabular-nums; }
+}
+
+.unit-coverage {
+  border-top: 1px solid var(--color-border-light);
+  padding-block-start: 12px;
+  details { margin-block: 8px; }
+}
+
+.dashboard-financial-controls .financial-period-select {
+  width: min(290px, 100%);
+  height: auto;
+  display: grid;
+  gap: var(--space-sm);
+  padding: 0;
+  border: 0;
+  background: none;
+  box-shadow: none;
+  color: var(--text-primary);
+  &::after, .financial-period-select__icon { display: none; }
+  .financial-period-select__label {
+    position: static;
+    width: auto;
+    height: auto;
+    margin: 0;
+    clip: auto;
+    font-size: var(--font-small);
+    font-weight: var(--font-weight-semibold);
+  }
+  select {
+    height: 44px;
+    padding-inline: 12px;
+    border: 1px solid var(--input-border);
+    border-radius: var(--radius-control);
+    background: var(--input-background);
+    color: var(--text-primary);
+    color-scheme: light dark;
+    appearance: auto;
+  }
+}
+
+html[data-theme="dark"] .financial-period-select[data-shared-period="true"] select { color-scheme: dark; }
+html[data-theme="light"] .financial-period-select[data-shared-period="true"] select { color-scheme: light; }
 
 .historical-review-charts:not([hidden]) {
   display: grid;
@@ -80,6 +161,43 @@
   [data-sign="negative"] { right: 50%; }
 }
 
+.dashboard-relevant-texts {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 19rem), 1fr));
+  gap: 12px;
+
+  article {
+    min-width: 0;
+    padding: 14px;
+    border: 1px solid var(--color-border-light);
+    border-radius: 8px;
+    overflow-wrap: anywhere;
+  }
+
+  h4 { margin: 0; }
+  pre {
+    max-height: 16rem;
+    overflow: auto;
+    white-space: pre-wrap;
+  }
+}
+
+.dashboard-relevant-texts-meta {
+  color: var(--color-text-muted);
+  font-size: .875rem;
+}
+
+.dashboard-relevant-texts-pagination:not([hidden]) {
+  display: flex;
+  gap: 8px;
+  margin-block: 14px;
+}
+
+.financial-overview-grid:has(> [data-cash-flow-section][hidden]),
+.financeiro-cash-grid:has(> [data-cash-flow-section][hidden]) {
+  grid-template-columns: minmax(0, 1fr);
+}
+
 .metrics-grid {
   display: grid;
   grid-template-columns: repeat(4, minmax(0, 1fr));
@@ -103,18 +221,16 @@
   --metric-accent: var(--green);
   --metric-accent-soft: var(--color-primary-soft);
   --metric-accent-glow: rgba(44, 160, 28, 0.14);
-  height: 206px;
-  background:
-    radial-gradient(circle at 88% 4%, var(--metric-accent-glow), rgba(255, 255, 255, 0) 30%),
-    var(--color-surface);
+  min-height: 154px;
+  background: var(--color-surface);
   border: 1px solid var(--color-border-light);
   border-radius: var(--radius-lg);
-  box-shadow: var(--shadow-card);
   display: flex;
   flex-direction: column;
-  gap: 12px;
+  gap: 8px;
   overflow: hidden;
-  padding: 18px 20px 0;
+  padding: 12px 14px 0;
+  &[hidden], &__variation[hidden] { display: none; }
 
   &:nth-child(4) {
     --metric-accent: var(--color-text-secondary);
@@ -128,7 +244,7 @@
     align-items: flex-start;
     justify-content: space-between;
     gap: 16px;
-    min-height: 84px;
+    min-height: 64px;
 
     span {
       color: var(--color-text-secondary);
@@ -142,8 +258,8 @@
 
   &__icon {
     flex-shrink: 0;
-    width: 46px;
-    height: 46px;
+    width: 36px;
+    height: 36px;
     border-radius: 50%;
     background:
       radial-gradient(circle at 30% 22%, rgba(255, 255, 255, 0.14), rgba(255, 255, 255, 0) 46%),
@@ -165,7 +281,7 @@
   &__copy {
     min-width: 0;
     display: grid;
-    gap: 12px;
+    gap: 7px;
     padding-top: 2px;
 
     small {

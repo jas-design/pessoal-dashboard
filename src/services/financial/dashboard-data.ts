@@ -1,7 +1,7 @@
 import {
   formatMonthYear,
-  resolveAvailableFinancialPeriod,
 } from "./period-format";
+import { readPeriodSelection } from "./period-selection";
 import {
   financialMetricCards,
   type FinancialMetricCardDefinition,
@@ -10,11 +10,7 @@ import {
   type MonthlyFinancialSummary,
 } from "./monthly-summary";
 import {
-  getAvailableFinancialPeriods,
-  getFinancialMetricHistory,
-  getMonthlyFinancialMetrics,
-  getPreviousMonthFinancialMetrics,
-  type FinancialPeriod,
+  getOfficialOverview,
   type MonthlyFinancialMetrics,
 } from "./monthly-metrics";
 import {
@@ -26,25 +22,8 @@ import {
 type MetricKey = "revenue" | "net_profit" | "net_margin" | "cash_balance";
 type MetricUnit = "currency" | "percentage";
 type MetricTone = "positive" | "negative" | "neutral";
-type CashFlowKey = "cash_inflows" | "cash_outflows" | "cash_balance";
 
 export { financialMetricCards } from "./dashboard-metric-cards";
-
-function readPeriodFromUrl(): FinancialPeriod | null {
-  const params = new URLSearchParams(window.location.search);
-  const year = Number(params.get("year"));
-  const month = Number(params.get("month"));
-
-  if (!Number.isInteger(year) || !Number.isInteger(month)) {
-    return null;
-  }
-
-  if (month < 1 || month > 12) {
-    return null;
-  }
-
-  return { year, month };
-}
 
 function readSelectedCompany() {
   return new URLSearchParams(window.location.search).get("company") || undefined;
@@ -57,15 +36,6 @@ function updateDashboardStatus(metrics: MonthlyFinancialMetrics | null) {
     status.textContent = getFinancialDataMessage(metrics);
     status.dataset.state = metrics?.data_state ?? "missing";
   }
-}
-
-function resolveSelectedPeriod(periods: FinancialPeriod[]) {
-  const now = new Date();
-
-  return resolveAvailableFinancialPeriod(periods, readPeriodFromUrl(), {
-    year: now.getFullYear(),
-    month: now.getMonth() + 1,
-  });
 }
 
 function isRealNumber(value: number | null): value is number {
@@ -198,6 +168,7 @@ function updateMetricCard(
   }
 
   const value = metrics[definition.key as MetricKey];
+  card.hidden = !isRealNumber(value);
   const valueElement = card.querySelector("[data-financial-metric-value]");
   const statusElement = card.querySelector("[data-financial-metric-status]");
   const variationElement = card.querySelector("[data-financial-metric-variation]");
@@ -232,6 +203,8 @@ function updateMetricCard(
 
   if (sparklineArea) {
     sparklineArea.setAttribute("d", `${sparklinePath} L 240 72 L 0 72 Z`);
+    const sparkline = sparklineArea.closest<HTMLElement>(".metric-card__sparkline");
+    if (sparkline) sparkline.hidden = sparklineValues.length < 2;
   }
 
   if (sparklineLine) {
@@ -249,22 +222,22 @@ function updateMetricCards(
   });
 }
 
-function createCashFlowLabels(history: MonthlyFinancialMetrics[]) {
-  return history.map((item) => formatMonthYear(item.year, item.month));
-}
-
-function createCashFlowSeries(history: MonthlyFinancialMetrics[], key: CashFlowKey) {
-  return history.map((item) => item[key]);
-}
-
-function updateCashFlowChart(history: MonthlyFinancialMetrics[]) {
+function updateRevenueExpenseChart(history: MonthlyFinancialMetrics[]) {
+  const points = history.map(metrics => resolveFinancialOverview(metrics));
+  const latest = points.at(-1);
+  const totals = {
+    revenue: latest?.revenue ?? null, expenses: latest?.expenses ?? null, net_profit: latest?.netProfit ?? null,
+  };
+  for (const [metric, value] of Object.entries(totals)) {
+    const target = document.querySelector(`[data-financeiro-value="revenue_expense_${metric}"]`);
+    if (target) target.textContent = formatMetricValue(value, "currency");
+  }
   window.dispatchEvent(
-    new CustomEvent("cash-flow-data", {
+    new CustomEvent("revenue-expense-data", {
       detail: {
-        labels: createCashFlowLabels(history),
-        inflows: createCashFlowSeries(history, "cash_inflows"),
-        outflows: createCashFlowSeries(history, "cash_outflows"),
-        balances: createCashFlowSeries(history, "cash_balance"),
+        labels: history.map(item => formatMonthYear(item.year, item.month)),
+        revenues: points.map(point => point.revenue),
+        expenses: points.map(point => point.expenses),
       },
     })
   );
@@ -304,12 +277,13 @@ function updateFinancialSummarySections(summary: MonthlyFinancialSummary | null)
 }
 
 function clearFinancialDashboard(summary: MonthlyFinancialSummary | null = null) {
-  updateCashFlowChart([]);
+  updateRevenueExpenseChart([]);
   updateMonthlyFinancialSummary(null);
   updateFinancialSummarySections(summary);
 }
 
 export async function loadFinancialDashboard() {
+  const official = document.querySelector<HTMLElement>("[data-dashboard-official]");
   try {
     const companyId = readSelectedCompany();
     if (!companyId) {
@@ -319,32 +293,22 @@ export async function loadFinancialDashboard() {
       clearFinancialDashboard();
       return;
     }
-    const periods = await getAvailableFinancialPeriods(companyId);
-    const selectedPeriod = resolveSelectedPeriod(periods);
-
-    if (!selectedPeriod) {
-      renderMetricsEmptyState("Sem dados");
-      updateDashboardStatus(null);
-      clearFinancialDashboard();
+    const selection = readPeriodSelection(new URLSearchParams(window.location.search));
+    const { metrics, history, previousMonth } = await getOfficialOverview(companyId, selection);
+    if (metrics?.data_state !== "approved") {
+      if (official) official.hidden = true;
+      if (metrics?.data_state === "pending") updateDashboardStatus(metrics);
+      else {
+        const status = document.querySelector<HTMLElement>("[data-dashboard-financial-status]");
+        if (status) status.textContent = "Sem publicação oficial no período selecionado.";
+      }
       return;
     }
 
-    const [metrics, previousMetrics, history] = await Promise.all([
-      getMonthlyFinancialMetrics(selectedPeriod.year, selectedPeriod.month, companyId),
-      getPreviousMonthFinancialMetrics(selectedPeriod.year, selectedPeriod.month, companyId),
-      getFinancialMetricHistory(selectedPeriod.year, selectedPeriod.month, 6, companyId),
-    ]);
-
-    if (!metrics) {
-      renderMetricsEmptyState("Sem dados");
-      updateDashboardStatus(null);
-      clearFinancialDashboard();
-      return;
-    }
-
-    updateMetricCards(metrics, previousMetrics, history);
+    if (official) official.hidden = false;
+    updateMetricCards(metrics, previousMonth, history);
     updateDashboardStatus(metrics);
-    updateCashFlowChart(history);
+    updateRevenueExpenseChart(history);
     updateMonthlyFinancialSummary(metrics);
     updateFinancialSummarySections(null);
   } catch (error) {
@@ -354,6 +318,8 @@ export async function loadFinancialDashboard() {
     );
     updateDashboardStatus(null);
     renderMetricsEmptyState("Não foi possível carregar as métricas.");
+    const status = document.querySelector<HTMLElement>("[data-dashboard-financial-status]");
+    if (status) status.textContent = "Não foi possível consultar a publicação oficial.";
     clearFinancialDashboard();
   }
 }

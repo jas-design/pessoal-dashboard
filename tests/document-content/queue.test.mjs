@@ -54,5 +54,31 @@ await assert.rejects(()=>claim());
 await assert.rejects(()=>db.query('select * from document_content_jobs'));
 await db.exec('reset role');
 assert.equal((await db.query("select relrowsecurity from pg_class where relname='document_content_jobs'")).rows[0].relrowsecurity,true);
+await db.exec(fs.readFileSync(new URL('../../scripts/supabase/staging/document-content-recovery.sql',import.meta.url),'utf8'));
+await db.query("update documents set extracted_text=null where id=$1",[doc]);
+const version=(await db.query("select source_etag from documents where id=$1",[doc])).rows[0].source_etag;
+await db.query("update document_content_jobs set attempts=3,error_code='extraction_failed' where document_id=$1",[doc]);
+const recover=async(etag=version)=>(await db.query(
+ 'select document_content_recover_claim($1,$2,$3,$4,$5,$6) r',[owner,doc,etag,'a'.repeat(64),'worker_fix','recovery-test']
+)).rows[0].r;
+const finish=async(token,hash='a')=>(await db.query(
+ "select document_content_recover_complete($1,$2,$3,'extracted','verified text',$4) r",
+ [doc,version,token,{kind:'xlsx',version:'13c-v1',sha256:hash.repeat(64)}]
+)).rows[0].r;
+await db.exec('set role service_role');
+assert.equal((await recover('wrong')).reason,'source_ineligible');
+const retry=await recover();
+assert.equal(retry.attempt_number,4);
+assert.equal((await recover()).reason,'busy');
+await assert.rejects(()=>finish(retry.claim_id,'b'),/invalid_recovery_provenance/);
+assert.equal((await finish(retry.claim_id)).status,'extracted');
+assert.equal((await finish(retry.claim_id)).already_completed,true);
+const audit=(await db.query('select status,prior_job from document_content_recoveries')).rows[0];
+assert.equal(audit.status,'extracted');
+assert.equal(audit.prior_job.attempts,3);
+assert.equal((await db.query('select attempts from document_content_jobs where document_id=$1',[doc])).rows[0].attempts,3);
+await db.exec('reset role; set role authenticated');
+await assert.rejects(()=>recover(),/permission denied/);
+await assert.rejects(()=>db.query('select * from document_content_recoveries'),/permission denied/);
 console.log('Queue integration passed: claims, overlap, tokens, idempotency, versions, retries, OCR, grants and RLS.');
 await db.close();

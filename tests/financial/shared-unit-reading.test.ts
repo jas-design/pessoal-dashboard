@@ -1,0 +1,128 @@
+import assert from "node:assert/strict";
+import test from "node:test";
+import { buildReviewCharts, normalizeCandidateReports, historicalParser, type CandidateRow } from "../../src/services/documents/review-indicators";
+import { combinePeriods, matchesPeriod, periodKey, readLabiaDreContext, readPeriodSelection, writePeriodSelection } from "../../src/services/financial/period-selection";
+
+function row(overrides: Partial<CandidateRow> = {}): CandidateRow {
+  return {
+    document_id: "test-document",
+    period_year: 2025,
+    period_month: 5,
+    documents: { file_name: "test.pdf" },
+    source_etag: "test-etag",
+    evidence: null,
+    ...overrides,
+  };
+}
+
+test("combina períodos com a origem sem exigir publicação ou mês", () => {
+  const options = combinePeriods({
+    official: ["2026-09"],
+    review: ["2025", "2025-05-14"],
+    catalog: ["2024", "2026-09", "2024"],
+    document: ["2026-07"],
+  });
+  assert.deepEqual(options, [
+    { key: "2026-09", sources: ["official", "catalog"] },
+    { key: "2026-07", sources: ["document"] },
+    { key: "2025-05-14", sources: ["review"] },
+    { key: "2025", sources: ["review"] },
+    { key: "2024", sources: ["catalog"] },
+  ]);
+  assert(!matchesPeriod("2025", "2025-05"));
+  assert(matchesPeriod("2025", "2025"));
+  assert(matchesPeriod("2025-05-14", "2025-05"));
+  assert(!matchesPeriod("2025-05-14", "2025-05-15"));
+  assert.equal(periodKey(2025, 2, 29), "");
+});
+
+test("troca de unidade libera o recorte antigo sem perder a unidade ou a aba", () => {
+  const params = new URLSearchParams("company=test&view=overview");
+  writePeriodSelection(params, "2025-05-14");
+  assert.equal(params.get("month"), "5");
+  assert.equal(readPeriodSelection(params), "2025-05-14");
+  writePeriodSelection(params, "2025");
+  assert.equal(params.get("month"), null);
+  assert.equal(readPeriodSelection(params), "2025");
+  writePeriodSelection(params, "all");
+  assert.equal(params.toString(), "company=test&view=overview");
+  assert.equal(readPeriodSelection(params), "all");
+});
+
+test("normaliza os cinco formatos e conserva moeda, escala, natureza e proveniência", () => {
+  const rows = [
+    row({ parser_version: historicalParser, evidence: { facts: [{ metric: "expense", currency: "BRL", amountMinor: "-12345", source: "D12" }] } }),
+    row({ evidence: { period_kind: "position", facts: [{ metric: "investment_equity_gross_subtotal", currency: "BRL", amount: 100, as_of: "2025-05-14", line: 21, date_line: 18, header_line: 20 }] } }),
+    row({ evidence: { facts: [{ metric: "investment_account_value", currency: "USD", amount: 200, as_of: "2025-05-31", line: 8, period_kind: "position", year: 2025, month: 5 }] } }),
+    row({ evidence: { facts: [{ metric: "net_worth", currency: "USD", amount: 300000, line: 9, period_kind: "position", year: 2025, month: 5, display_unit: 10000 }] } }),
+    row({ period_month: null, evidence: { facts: [{ metric: "tax_withheld", currency: "BRL", amount: 0, line: 10, period_kind: "annual", year: 2025 }] } }),
+  ];
+  const facts = normalizeCandidateReports(rows, "Teste").flatMap(report => report.facts);
+  assert.equal(facts.length, 5);
+  assert.deepEqual(facts.map(fact => fact.periodKey), ["2025-05", "2025-05-14", "2025-05-31", "2025-05", "2025"]);
+  assert.deepEqual(facts.map(fact => fact.currency), ["BRL", "BRL", "USD", "USD", "BRL"]);
+  assert.equal(facts[0]?.amount, -123.45);
+  assert.equal(facts[0]?.amountDivisor, 100);
+  assert.equal(facts[0]?.reference, "D12");
+  assert.equal(facts[3]?.displayUnit, 10000);
+  assert.equal(facts[3]?.asOf, null);
+  assert.equal(facts[4]?.exercise, 2025);
+  assert.equal(facts[4]?.month, null);
+  assert.equal(facts[4]?.amount, 0);
+  assert(facts.every(fact => fact.sourceEtag === "test-etag" && fact.state === "candidate"));
+});
+
+test("descarta valor ausente e recebe novas propostas sem preencher dados não retornados", () => {
+  const missing = row({ evidence: { facts: [{ metric: "equity", currency: "BRL", line: 1, period_kind: "position" }] } });
+  assert.deepEqual(normalizeCandidateReports([missing], "Teste")[0]?.facts, []);
+  const approvedShape = row({ source_etag: undefined, evidence: { facts: [{ metric: "equity", amount: 12, currency: "BRL", line: 1, period_kind: "position" }] } });
+  const facts = normalizeCandidateReports([missing, approvedShape], "Teste", false).flatMap(report => report.facts);
+  assert.equal(facts.length, 1);
+  assert.equal(facts[0]?.sourceEtag, null);
+  assert.equal(facts[0]?.reference, "Linha 1");
+});
+
+test("destaca apenas os períodos internos comprovados das DREs", () => {
+  assert.equal(readLabiaDreContext("Demonstração do resultado\n01/01/2026 - 31/07/2026\nExercício em 31/07/2026")?.key, "2026-07");
+  assert.equal(readLabiaDreContext("Demonstração do resultado do exercício em 31/12/2025")?.key, "2025");
+  assert.equal(readLabiaDreContext("Demonstração do resultado sem período interno")?.key, "");
+  assert.equal(readLabiaDreContext("Data cadastrada: 31/12/2025"), null);
+});
+
+test("gráficos separam rubricas e moedas e preservam lacunas e conflitos", () => {
+  const rows = normalizeCandidateReports([
+    row({ evidence: { period_kind: "position", facts: [
+      { metric: "net_worth", currency: "BRL", amount: 7, line: 1 },
+      { metric: "consolidated_wealth", currency: "BRL", amount: 9, line: 2 },
+      { metric: "net_worth", currency: "USD", amount: 2, line: 3 },
+    ] } }),
+    row({ period_month: 6, evidence: { period_kind: "position", facts: [
+      { metric: "net_worth", currency: "BRL", amount: 4, line: 1 },
+      { metric: "net_worth", currency: "BRL", amount: 5, line: 2 },
+      { metric: "consolidated_wealth", currency: "BRL", amount: 0, line: 3 },
+    ] } }),
+  ], "FSC Consolidado").flatMap(entry => entry.facts);
+  const [brl, usd] = buildReviewCharts(rows, ["net_worth", "consolidated_wealth"]);
+  assert.equal(brl?.currency, "BRL");
+  assert.deepEqual(brl?.series.map(series => series.values), [[7, null], [9, 0]]);
+  assert.equal(usd?.currency, "USD");
+  assert.deepEqual(usd?.periods, ["2025-05"]);
+  assert.deepEqual(usd?.series[0]?.values, [2]);
+  assert.deepEqual(buildReviewCharts([], []), []);
+});
+
+test("posições Offshore mantêm total e componentes como séries independentes", () => {
+  const metrics = ["offshore_statement_total_value", "offshore_cash_availability",
+    "offshore_fixed_income_and_preferreds", "offshore_mutual_funds"];
+  const rows = normalizeCandidateReports([
+    row({ evidence: { state: "candidate", period_kind: "position", facts: metrics.map((metric, index) => ({
+      metric, currency: "USD", amount: [100, 10, 20, 40][index], as_of: "2025-05-31", line: index + 1,
+    })) } }),
+  ], "FSC Offshore").flatMap(report => report.facts);
+  const [chart] = buildReviewCharts(rows, metrics);
+  assert.equal(chart?.currency, "USD");
+  assert.deepEqual(chart?.periods, ["2025-05-31"]);
+  assert.deepEqual(chart?.series.map(series => [series.metric, series.values]), metrics.map(
+    (metric, index) => [metric, [[100, 10, 20, 40][index]]],
+  ));
+});

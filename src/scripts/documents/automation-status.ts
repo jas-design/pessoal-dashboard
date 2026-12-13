@@ -1,5 +1,8 @@
-import { getAutomationCandidates, getAutomationStatus, getDocumentCoverageByCategory, getHistoricalReview } from "../../services/documents/automation-status";
-import supabase from "../../lib/supabase/browser";
+import { getAutomationStatus, getDocumentCoverageByCategory, listCandidateReaderMembers, setCandidateReader } from "../../services/documents/automation-status";
+import { buildReviewCharts, type ReviewIndicator } from "../../services/documents/review-indicators";
+import { getUnitFinancialData } from "../../services/financial/monthly-metrics";
+import { displayPeriod, matchesPeriod, readPeriodSelection } from "../../services/financial/period-selection";
+import { loadDashboardTexts } from "./dashboard-texts";
 
 const labels: Record<string, string> = {
   net_revenue: "Receita líquida",
@@ -8,15 +11,22 @@ const labels: Record<string, string> = {
   cash_balance: "Saldo de caixa informado",
   equity: "Patrimônio líquido informado",
   investment_gross_balance: "Saldo bruto de investimentos informado",
+  investment_consolidated_balance: "Saldo consolidado de investimentos",
+  cash_and_automatic_investments_balance: "Conta corrente e aplicações automáticas",
   investment_equity_gross_subtotal: "Subtotal bruto de ações",
   taxable_income: "Rendimentos tributáveis",
   tax_withheld: "Imposto retido",
   income_tax_due: "Imposto devido",
   income_tax_balance_due: "Saldo de imposto a pagar",
   tax_refund: "Imposto a restituir",
-  net_worth: "Patrimônio líquido consolidado",
+  net_worth: "Patrimônio líquido",
+  consolidated_wealth: "Patrimônio consolidado",
   operating_expense: "Despesas operacionais",
   investment_account_value: "Valor da conta de investimentos",
+  offshore_statement_total_value: "Valor total da posição do extrato",
+  offshore_cash_availability: "Disponibilidades do extrato",
+  offshore_fixed_income_and_preferreds: "Renda fixa e preferenciais",
+  offshore_mutual_funds: "Fundos de investimento",
   expense: "Despesas",
   revenue: "Receita",
   cash_available: "Saldo",
@@ -28,98 +38,229 @@ const periodKinds: Record<string, string> = {
   cumulative: "Acumulado",
   position: "Posição patrimonial",
 };
-const reviewReasons: Record<string, string> = {
-  unsupported_layout_or_period: "Layout ou competência fora do contrato",
-  ambiguous_combined_period: "Competência ambígua na aba consolidada",
-  ambiguous_revenue_source: "Mais de uma origem de receita",
-  revenue_reconciliation_missing: "Origem ou conciliação não confirmada",
-  expense_reconciliation_missing: "Conciliação não confirmada",
-  result_reconciliation_missing: "Conciliação não confirmada",
-  bank_reconciliation_required: "Conciliação bancária pendente",
+const reviewProfiles: Record<string, { title: string; metrics: string[] }> = {
+  Kawana: { title: "Despesas e resultado · em revisão", metrics: ["expense", "total_expense", "net_result"] },
+  "FSC PF": { title: "Patrimônio e investimentos · em revisão", metrics: ["investment_consolidated_balance", "cash_and_automatic_investments_balance", "investment_equity_gross_subtotal"] },
+  "FSC Consolidado": { title: "Patrimônio · em revisão", metrics: ["net_worth", "consolidated_wealth"] },
+  "FSC Offshore": { title: "Posições de investimentos · em revisão", metrics: [
+    "offshore_statement_total_value", "offshore_cash_availability", "offshore_fixed_income_and_preferreds",
+    "offshore_mutual_funds", "investment_account_value",
+  ] },
+  "IRPF - FSC": { title: "Rendimentos e imposto de renda · em revisão", metrics: ["taxable_income", "income_tax_due", "tax_withheld"] },
+  Tributário: { title: "Impostos por exercício · em revisão", metrics: ["income_tax_due", "income_tax_balance_due", "tax_refund"] },
+  Lábia: { title: "Cobertura documental da Lábia", metrics: ["net_revenue", "operating_expense", "net_result"] },
 };
+function metricLabel(metric: string, currency: "BRL" | "USD") {
+  const label = labels[metric] ?? metric;
+  return metric === "net_worth" || metric === "consolidated_wealth"
+    ? `${label} ${currency === "BRL" ? "Brasil" : "Offshore"}` : label;
+}
 
-function renderHistoricalCharts(container: HTMLElement, reports: { period: string; facts: { metric: string; amount: number; approximate?: boolean }[] }[], currency: Intl.NumberFormat) {
-  const metrics = new Set(reports.flatMap(report => report.facts.map(fact => fact.metric)));
-  container.replaceChildren(...Array.from(metrics, metric => {
-    const chart = document.createElement("section");
-    const title = document.createElement("h4");
-    title.textContent = `${labels[metric] ?? metric} · em revisão`;
-    const points = reports.slice().reverse().map(report => ({ report, values: report.facts.filter(fact => fact.metric === metric) }));
-    const scale = Math.max(1, ...points.flatMap(({ values }) => values.map(value => Math.abs(value.amount))));
-    const bars = document.createElement("ul");
-    for (const { report, values } of points) {
-      const row = document.createElement("li");
-      const period = document.createElement("span");
-      period.textContent = report.period;
-      const track = document.createElement("span");
-      track.className = "historical-review-track";
-      track.setAttribute("aria-hidden", "true");
-      const bar = document.createElement("span");
-      const value = document.createElement("span");
-      const amount = values.length === 1 ? values[0]!.amount : null;
-      if (amount !== null) {
-        bar.style.width = `${Math.abs(amount) / scale * 50}%`;
-        bar.dataset.sign = amount < 0 ? "negative" : "positive";
-        track.append(bar);
-      }
-      value.textContent = amount === null ? "Pendente" :
-        `${values[0]?.approximate ? "≈ " : ""}${currency.format(amount)}`;
-      row.append(period, track, value);
-      bars.append(row);
-    }
-    chart.append(title, bars);
-    return chart;
+function moneyFormatter(currency: "BRL" | "USD", compact = false) {
+  return new Intl.NumberFormat("pt-BR", {
+    style: "currency", currency, currencyDisplay: currency === "USD" ? "code" : "symbol",
+    ...(compact ? { notation: "compact", maximumFractionDigits: 2 } : {}),
+  });
+}
+
+async function renderReviewCharts(
+  container: HTMLElement,
+  kpis: HTMLElement,
+  rows: ReviewIndicator[],
+  priority: string[],
+  maxCharts: number,
+  compact: boolean,
+) {
+  const charts = buildReviewCharts(rows, priority);
+  const cards = charts.flatMap(chart => chart.series.slice(0, 3).flatMap(series => {
+    const index = series.values.findLastIndex(value => value !== null);
+    const amount = series.values[index];
+    if (amount == null) return [];
+    const card = document.createElement("div");
+    const title = document.createElement("span");
+    title.textContent = metricLabel(series.metric, chart.currency);
+    const value = document.createElement("strong");
+    const approximate = rows.some(row => row.metric === series.metric && row.periodKey === chart.periods[index] &&
+      row.currency === chart.currency && row.periodKind === chart.periodKind && row.displayUnit > 1);
+    value.textContent = `${approximate ? "≈ " : ""}${moneyFormatter(chart.currency, true).format(amount)}`;
+    const date = document.createElement("small");
+    date.textContent = `${displayPeriod(chart.periods[index]!)} · ${chart.currency}`;
+    card.append(title, value, date);
+    return [card];
   }));
-  container.hidden = metrics.size === 0;
+  kpis.replaceChildren(...cards.slice(0, 4));
+  kpis.hidden = !cards.length;
+  if (!charts.length || !maxCharts) return;
+
+  const { default: ApexCharts } = await import("apexcharts");
+  const styles = getComputedStyle(document.documentElement);
+  for (const chart of charts.slice(0, maxCharts)) {
+    const section = document.createElement("section");
+    const title = document.createElement("h3");
+    title.textContent = `${periodKinds[chart.periodKind]} · ${chart.currency}`;
+    const canvas = document.createElement("div");
+    canvas.setAttribute("aria-label", title.textContent);
+    section.append(title, canvas);
+    container.append(section);
+    container.hidden = false;
+    const format = moneyFormatter(chart.currency, true);
+    const series = (compact ? chart.series.slice(0, 3) : chart.series).map(metric => ({
+      name: metricLabel(metric.metric, chart.currency), data: metric.values,
+    }));
+    const graph = new ApexCharts(canvas, {
+      chart: { type: "bar", height: 240, toolbar: { show: false }, fontFamily: "inherit",
+        foreColor: styles.getPropertyValue("--color-text-primary").trim() || styles.color },
+      colors: ["#405b8c", "#317564", "#906831", "#76557d", "#546675"],
+      series,
+      xaxis: { categories: chart.periods.map(displayPeriod), labels: { hideOverlappingLabels: true } },
+      yaxis: { labels: { formatter: (value: number) => format.format(value) } },
+      tooltip: { y: { formatter: (value: number) => moneyFormatter(chart.currency).format(value) } },
+      plotOptions: { bar: { columnWidth: chart.periods.length === 1 ? "35%" : "62%", borderRadius: 2 } },
+      dataLabels: { enabled: false },
+      legend: { showForSingleSeries: true },
+    });
+    try {
+      await graph.render();
+    } catch {
+      section.textContent = "Gráfico indisponível. Consulte os valores na tabela.";
+    }
+  }
+}
+
+function enableCandidateReaderManagement(companyId: string, companyName: string) {
+  const panel = document.querySelector<HTMLDetailsElement>("[data-automation-reader-admin]");
+  const form = panel?.querySelector<HTMLFormElement>("[data-automation-reader-form]");
+  const select = form?.querySelector<HTMLSelectElement>("select[name=reader]");
+  const feedback = panel?.querySelector<HTMLElement>("[data-automation-reader-status]");
+  if (!panel || !form || !select || !feedback) return;
+  panel.hidden = false;
+  let loading = false;
+  panel.addEventListener("toggle", async () => {
+    if (!panel.open || loading || select.options.length > 1) return;
+    loading = true;
+    try {
+      const members = await listCandidateReaderMembers(companyId);
+      for (const member of members) {
+        select.add(new Option(`${member.role} · conta final ${member.user_id.slice(-8)}`, member.user_id));
+      }
+      feedback.textContent = members.length ? "Esta concessão permite consultar os candidatos desta unidade." : "Nenhuma conta vinculada nesta unidade.";
+    } catch {
+      feedback.textContent = "Não foi possível consultar as contas vinculadas.";
+    } finally {
+      loading = false;
+    }
+  });
+  form.addEventListener("submit", async event => {
+    event.preventDefault();
+    const action = event.submitter;
+    if (!(action instanceof HTMLButtonElement) || !["grant", "revoke"].includes(action.value) || !select.value) return;
+    const grant = action.value === "grant";
+    const label = select.selectedOptions[0]?.textContent ?? "";
+    if (!window.confirm(`${grant ? "Conceder" : "Revogar"} leitura para ${label} em ${companyName}?`)) return;
+    const delegateId = select.value;
+    const buttons = [...form.querySelectorAll<HTMLButtonElement>("button")];
+    buttons.forEach(button => { button.disabled = true; });
+    try {
+      await setCandidateReader(companyId, delegateId, grant);
+      feedback.textContent = grant ? "Leitura concedida para esta unidade." : "Leitura revogada para esta unidade.";
+    } catch {
+      feedback.textContent = "Não foi possível confirmar a alteração de leitura.";
+    } finally {
+      buttons.forEach(button => { button.disabled = false; });
+    }
+  });
 }
 
 export async function loadAutomationMvpStatus() {
   const coverage = document.querySelector<HTMLElement>("[data-automation-coverage]");
   const status = document.querySelector<HTMLElement>("[data-automation-candidate-status]");
+  const textsStatus = document.querySelector<HTMLElement>("[data-dashboard-texts-status]");
   const list = document.querySelector<HTMLElement>("[data-automation-candidates]");
-  const historical = document.querySelector<HTMLElement>("[data-automation-historical]");
-  const historicalStatus = document.querySelector<HTMLElement>("[data-automation-historical-status]");
-  const historicalCharts = document.querySelector<HTMLElement>("[data-automation-historical-charts]");
+  const kpis = document.querySelector<HTMLElement>("[data-automation-review-kpis]");
+  const candidateDetails = document.querySelector<HTMLDetailsElement>("[data-automation-candidate-details]");
   const positionCharts = document.querySelector<HTMLElement>("[data-automation-position-charts]");
-  const filters = document.querySelector<HTMLFieldSetElement>("[data-automation-review-filters]");
-  const year = document.querySelector<HTMLSelectElement>("[data-automation-review-year]");
-  const month = document.querySelector<HTMLSelectElement>("[data-automation-review-month]");
+  const profileTitle = document.querySelector<HTMLElement>("[data-automation-profile-title]");
+  const documentaryChart = document.querySelector<HTMLElement>("[data-automation-documentary-chart]");
   const details = document.querySelector<HTMLDetailsElement>("[data-automation-category-details]");
   const categoryStatus = document.querySelector<HTMLElement>("[data-automation-category-status]");
   const categoryTable = document.querySelector<HTMLTableElement>("[data-automation-category-table]");
   const categoryBody = categoryTable?.tBodies[0];
-  if (!coverage || !status || !list || !historical || !historicalStatus || !historicalCharts ||
-      !positionCharts || !filters || !year || !month || !details || !categoryStatus || !categoryTable || !categoryBody) return;
+  if (!coverage || !status || !list || !kpis || !candidateDetails ||
+      !positionCharts || !details || !categoryStatus || !categoryTable || !categoryBody) return;
   const params = new URLSearchParams(window.location.search);
   const company = params.get("company") || undefined;
   const documentsLink = document.querySelector<HTMLAnchorElement>("[data-automation-documents-link]");
   if (documentsLink && company) {
     documentsLink.href = `/documentos/?${new URLSearchParams({ company, priority: "text" })}`;
   }
-  const { data, error } = await supabase.auth.getSession();
-  if (error || !data.session) {
-    coverage.textContent = "Entre para consultar seus documentos.";
-    status.textContent = "Sessão autenticada necessária.";
-    historicalStatus.textContent = "Entre para consultar os relatórios históricos.";
+  if (!company) {
+    coverage.textContent = "Selecione uma unidade para consultar a cobertura.";
+    status.textContent = "Selecione uma unidade para consultar os dados em revisão.";
     return;
   }
+  const selection = readPeriodSelection(params);
+  const { unit: reviewUnit, reports, dres } = await getUnitFinancialData(company);
+  if (!reviewUnit) {
+    status.textContent = "Unidade indisponível ou sessão sem acesso.";
+    if (textsStatus) textsStatus.textContent = status.textContent;
+    coverage.textContent = status.textContent;
+    return;
+  }
+  const profile = reviewProfiles[reviewUnit.name];
+  void loadDashboardTexts(company, selection, reviewUnit.name === "Lábia", dres, reviewUnit.access !== "denied");
+  const operationalView = ["receber", "pagar", "movimentacoes"].includes(params.get("view") ?? "");
+  document.querySelectorAll<HTMLElement>("[data-financeiro-operational-link]").forEach(link => {
+    link.hidden = reviewUnit.name !== "Kawana" && !operationalView;
+  });
+  if (reviewUnit.access === "owner") enableCandidateReaderManagement(company, reviewUnit.name);
+  if (profile && profileTitle) profileTitle.textContent = profile.title;
   const count = new Intl.NumberFormat("pt-BR");
   const coverageRequest = getAutomationStatus(company).then(result => {
       const date = result.latest ? new Date(result.latest).toLocaleString("pt-BR") : "sem atualização registrada";
       coverage.textContent = `${count.format(result.classified)} de ${count.format(result.total)} documentos classificados. ${count.format(result.withText)} com texto. Última atualização do catálogo: ${date}.`;
     }).catch(() => { coverage.textContent = "Não foi possível carregar a cobertura."; });
   if (company) {
+    let categoryRequest: ReturnType<typeof getDocumentCoverageByCategory> | undefined;
+    const loadCategories = () => categoryRequest ??= getDocumentCoverageByCategory(company).catch(error => {
+      categoryRequest = undefined;
+      throw error;
+    });
+    if (reviewUnit.name === "Lábia" && documentaryChart) {
+      void loadCategories().then(groups => {
+        const charts = new Map<string, number>();
+        for (const group of groups) {
+          if (selection === "all" || selection.slice(0, 4) === group.year) {
+            charts.set(group.year, (charts.get(group.year) ?? 0) + group.count);
+          }
+        }
+        if (!charts.size) return;
+        const title = document.createElement("h4");
+        title.textContent = "Documentos por ano";
+        const rows = document.createElement("ul");
+        const maximum = Math.max(...charts.values());
+        for (const [year, total] of charts) {
+          const row = document.createElement("li");
+          const bar = document.createElement("meter");
+          bar.max = maximum;
+          bar.value = total;
+          bar.setAttribute("aria-label", `${year}, ${total} documentos`);
+          row.append(`${year} · ${count.format(total)} `, bar);
+          rows.append(row);
+        }
+        documentaryChart.replaceChildren(title, rows);
+        documentaryChart.hidden = false;
+      }).catch(() => {
+        documentaryChart.textContent = "Não foi possível consultar a distribuição documental.";
+        documentaryChart.hidden = false;
+      });
+    }
     let loadingCategories = false;
     details.addEventListener("toggle", async () => {
       if (!details.open || loadingCategories || !categoryTable.hidden) return;
       loadingCategories = true;
       categoryStatus.textContent = "Carregando contagens…";
       try {
-        const groups = await getDocumentCoverageByCategory(company);
-        const years = [...new Set(groups.map(group => group.year).filter(value => /^\d{4}$/.test(value)))];
-        for (const value of years) {
-          if (!Array.from(year.options).some(option => option.value === value)) year.add(new Option(value, value));
-        }
+        const groups = await loadCategories();
         for (const group of groups) {
           const row = categoryBody.insertRow();
           row.insertCell().textContent = group.year;
@@ -146,114 +287,42 @@ export async function loadAutomationMvpStatus() {
   } else {
     categoryStatus.textContent = "Selecione uma unidade para consultar as contagens.";
   }
-  const currency = new Intl.NumberFormat("pt-BR", { style: "currency", currency: "BRL" });
-  const usd = new Intl.NumberFormat("pt-BR", { style: "currency", currency: "USD", currencyDisplay: "code" });
-  let revision = 0;
-  const addReviewYears = (rows: { period: string }[]) => {
-    const years = new Set(rows.map(row => row.period.match(/\b\d{4}\b/)?.[0]).filter(Boolean));
-    for (const value of [...years].sort().reverse()) {
-      if (value && !Array.from(year.options).some(option => option.value === value)) year.add(new Option(value, value));
-    }
-  };
-  const loadReview = async (selectedYear: string, selectedMonth: string) => {
-    const current = ++revision;
-    list.hidden = historical.hidden = historicalCharts.hidden = positionCharts.hidden = true;
-    status.textContent = "Carregando candidatos em revisão…";
-    historicalStatus.textContent = "Carregando relatórios históricos…";
-    await Promise.all([
-    (async () => {
-      if (!company) {
-        status.textContent = "Selecione uma unidade para consultar candidatos por período.";
-        return;
-      }
-      try {
-        const rows = await getAutomationCandidates(company, selectedYear, selectedMonth);
-        if (current !== revision) return;
-        if (!rows?.length) {
-          status.textContent = rows === null ? "A consulta de candidatos está indisponível." : "Sem candidatos disponíveis para o período.";
-          return;
-        }
-        addReviewYears(rows);
-        positionCharts.replaceChildren();
-        for (const [kind, label] of Object.entries(periodKinds)) {
-          for (const [code, formatter] of [["BRL", currency], ["USD", usd]] as const) {
-            const series = rows.filter(row => row.periodKind === kind && row.currency === code);
-            if (!series.length) continue;
-            const group = document.createElement("div");
-            const heading = document.createElement("h4");
-            heading.textContent = `${label} · ${code}`;
-            const charts = document.createElement("div");
-            charts.className = "historical-review-charts";
-            const reports = new Map<string, { period: string; facts: typeof series }>();
-            for (const row of series) {
-              const report = reports.get(row.documentId);
-              if (report) report.facts.push(row);
-              else reports.set(row.documentId, { period: row.period, facts: [row] });
-            }
-            renderHistoricalCharts(charts, [...reports.values()], formatter);
-            group.append(heading, charts);
-            positionCharts.append(group);
-          }
-        }
-        positionCharts.hidden = !positionCharts.childElementCount;
-        list.replaceChildren(...rows.map(row => {
-          const li = document.createElement("li");
-          const value = (row.currency === "USD" ? usd : currency).format(row.amount);
-          const kind = periodKinds[row.periodKind] ?? "Período informado";
-          li.textContent = `${labels[row.metric] ?? row.metric} · ${row.approximate ? "≈ " : ""}${value} · ${kind} ${row.period} · ${row.fileName}, linha ${row.line}`;
-          return li;
-        }));
-        status.textContent = "Valores de origem documental, em revisão e separados dos totais oficiais.";
-        list.hidden = false;
-      } catch {
-        if (current === revision) status.textContent = "Não foi possível carregar os candidatos em revisão.";
-      }
-    })(),
-    (async () => {
-      if (!company) {
-        historicalStatus.textContent = "Selecione uma unidade para consultar o histórico.";
-        return;
-      }
-      try {
-        const reports = await getHistoricalReview(company, selectedYear, selectedMonth);
-        if (current !== revision) return;
-        addReviewYears(reports);
-        if (reports.length === 0) {
-          historicalStatus.textContent = "Sem relatórios históricos disponíveis para esta sessão e unidade.";
-          return;
-        }
-        renderHistoricalCharts(historicalCharts, reports, currency);
-        historical.replaceChildren(...reports.map(report => {
-          const entry = document.createElement("div");
-          const title = document.createElement("h4");
-          title.textContent = `${report.unit} · ${report.period}`;
-          const origin = document.createElement("p");
-          origin.textContent = report.fileName;
-          const values = document.createElement("ul");
-          for (const fact of report.facts) {
-            const row = document.createElement("li");
-            row.textContent = `${labels[fact.metric] ?? fact.metric} · ${currency.format(fact.amount)} · ${fact.source}`;
-            values.append(row);
-          }
-          for (const pending of report.review) {
-            const row = document.createElement("li");
-            row.textContent = `${labels[pending.metric] ?? pending.metric} · pendente · ${reviewReasons[pending.reason] ?? "Conferência necessária"}`;
-            values.append(row);
-          }
-          entry.append(title, origin, values);
-          return entry;
-        }));
-        historicalStatus.textContent = "Candidatos históricos aguardando revisão financeira.";
-        historical.hidden = false;
-      } catch {
-        if (current === revision) historicalStatus.textContent = "Não foi possível carregar os relatórios históricos.";
-      }
-    })(),
-    ]);
-  };
-  if (company) {
-    filters.hidden = false;
-    filters.addEventListener("change", () => { void loadReview(year.value, month.value); });
+  if (reviewUnit?.access === "denied") {
+    status.textContent = "Aguardando concessão de leitura dos indicadores em revisão desta unidade.";
+    await coverageRequest;
+    return;
   }
-  await Promise.all([coverageRequest, loadReview("", "")]);
+  if (!reports) {
+    status.textContent = "Não foi possível consultar os candidatos em revisão.";
+    await coverageRequest;
+    return;
+  }
+
+  const rows = reports.flatMap(report => report.facts)
+    .filter(fact => matchesPeriod(fact.periodKey, selection))
+    .sort((a, b) => b.periodKey.localeCompare(a.periodKey));
+  list.replaceChildren(...rows.map(fact => {
+    const tr = document.createElement("tr");
+    const formatted = moneyFormatter(fact.currency).format(fact.amount);
+    for (const text of [fact.period, metricLabel(fact.metric, fact.currency),
+      `${fact.displayUnit > 1 ? "≈ " : ""}${formatted}`, `${fact.fileName} · ${fact.reference}`]) {
+      tr.insertCell().textContent = text;
+    }
+    return tr;
+  }));
+  status.textContent = rows.length ? ""
+    : reviewUnit.name === "Lábia" ? "Moeda de apresentação das DREs pendente."
+      : "Sem indicadores em revisão neste período.";
+  status.hidden = rows.length > 0;
+  candidateDetails.hidden = !rows.length;
+
+  const isDashboard = positionCharts.closest<HTMLElement>("[data-automation-status]")?.dataset.dashboardOverview === "true";
+  const chartBudget = isDashboard && reviewUnit.name === "Kawana" ? 1 : 2;
+  try {
+    await renderReviewCharts(positionCharts, kpis, rows, profile?.metrics ?? [], chartBudget, isDashboard);
+  } catch {
+    status.hidden = false;
+    status.textContent = "Gráfico indisponível. Consulte os valores na tabela.";
+  }
+  await coverageRequest;
 }

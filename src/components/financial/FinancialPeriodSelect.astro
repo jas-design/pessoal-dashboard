@@ -2,9 +2,10 @@
 interface Props {
   targetPath?: string;
   shortYear?: boolean;
+  shared?: boolean;
 }
 
-const { targetPath = "/dashboard", shortYear = false } = Astro.props;
+const { targetPath = "/dashboard", shortYear = false, shared = false } = Astro.props;
 ---
 
 <div
@@ -12,6 +13,7 @@ const { targetPath = "/dashboard", shortYear = false } = Astro.props;
   data-financial-period-select
   data-target-path={targetPath}
   data-short-year={shortYear ? "true" : "false"}
+  data-shared-period={shared ? "true" : "false"}
 >
   <span class="financial-period-select__icon" aria-hidden="true">
     <svg viewBox="0 0 24 24" focusable="false">
@@ -22,7 +24,7 @@ const { targetPath = "/dashboard", shortYear = false } = Astro.props;
     </svg>
   </span>
   <label class="financial-period-select__label" for="financial-period-select">
-    Periodo financeiro
+    {shared ? "Período" : "Período oficial"}
   </label>
   <select id="financial-period-select" disabled>
     <option>Carregando...</option>
@@ -36,8 +38,14 @@ const { targetPath = "/dashboard", shortYear = false } = Astro.props;
   } from "../../services/financial/period-format";
   import {
     getAvailableFinancialPeriods,
+    getUnitFinancialData,
     type FinancialPeriod,
   } from "../../services/financial/monthly-metrics";
+  import { displayPeriod, readPeriodSelection, writePeriodSelection, type PeriodSource } from "../../services/financial/period-selection";
+
+  const sourceLabels: Record<PeriodSource, string> = {
+    official: "Oficial", review: "Em revisão", catalog: "Catálogo", document: "DRE confirmada",
+  };
 
   function readSelectedPeriod(periods: FinancialPeriod[]) {
     const params = new URLSearchParams(window.location.search);
@@ -53,7 +61,7 @@ const { targetPath = "/dashboard", shortYear = false } = Astro.props;
     return resolveAvailableFinancialPeriod(periods, requestedPeriod);
   }
 
-  function navigateToPeriod(value: string) {
+  function navigateToPeriod(value: string, shared = false) {
     const [year, month] = value.split("-").map(Number);
     const url = new URL(window.location.href);
     const container = document.querySelector("[data-financial-period-select]");
@@ -61,8 +69,12 @@ const { targetPath = "/dashboard", shortYear = false } = Astro.props;
       container instanceof HTMLElement ? container.dataset.targetPath : "/dashboard";
 
     url.pathname = targetPath || "/dashboard";
-    url.searchParams.set("year", String(year));
-    url.searchParams.set("month", String(month));
+    if (shared) writePeriodSelection(url.searchParams, value);
+    else {
+      url.searchParams.delete("period");
+      url.searchParams.set("year", String(year));
+      url.searchParams.set("month", String(month));
+    }
     window.location.href = url.toString();
   }
 
@@ -80,15 +92,44 @@ const { targetPath = "/dashboard", shortYear = false } = Astro.props;
     }
 
     try {
-      const companyId = new URLSearchParams(window.location.search).get("company") || undefined;
+      const params = new URLSearchParams(window.location.search);
+      const companyId = params.get("company") || undefined;
+      const container = select.closest<HTMLElement>("[data-financial-period-select]");
+      const view = params.get("view");
+      const operational = view === "receber" || view === "pagar" || view === "movimentacoes";
+      if (container?.dataset.sharedPeriod === "true" && !operational) {
+        if (!companyId) {
+          select.replaceChildren(new Option("Selecione uma unidade", ""));
+          return;
+        }
+        const data = await getUnitFinancialData(companyId);
+        const selected = readPeriodSelection(params);
+        if (!data.unit) {
+          select.replaceChildren(new Option("Unidade indisponível para a sessão", ""));
+          return;
+        }
+        const all = new Option("Todos os períodos", "all");
+        const options = data.options.map(({ key, sources }) =>
+          new Option(`${displayPeriod(key)} · ${sources.map(source => sourceLabels[source]).join(" / ")}`, key));
+        select.replaceChildren(all, ...options);
+        if (selected !== "all" && !options.some(option => option.value === selected)) {
+          const unavailable = new Option(`${displayPeriod(selected)} · indisponível nesta sessão`, selected);
+          unavailable.disabled = true;
+          select.append(unavailable);
+        }
+        select.value = selected;
+        if (data.incomplete) select.title = "Algumas fontes não puderam ser consultadas.";
+        select.disabled = false;
+        select.addEventListener("change", () => navigateToPeriod(select.value, true));
+        return;
+      }
       const periods = await getAvailableFinancialPeriods(companyId);
       const selectedPeriod = readSelectedPeriod(periods);
-      const container = document.querySelector("[data-financial-period-select]");
       const useShortYear =
         container instanceof HTMLElement && container.dataset.shortYear === "true";
 
       if (!periods.length || !selectedPeriod) {
-        select.replaceChildren(new Option("Sem periodos", ""));
+        select.replaceChildren(new Option("Sem publicação", ""));
         return;
       }
 

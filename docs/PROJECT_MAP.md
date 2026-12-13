@@ -26,8 +26,13 @@ browser e seguir a fronteira Astro server/n8n/Supabase definida nos documentos
 de arquitetura e segurança.
 
 Dashboard e Financeiro compartilham a seção de cobertura e revisão.
-Documentos aplica os filtros de unidade, ano, mês e categoria e usa a RPC
-para prévia. A publicação do frontend fica para uma etapa posterior.
+O [plano 2.0](AUTOMATION_MVP_2_DAYS.md) define o aceite local.
+O seletor oficial usa publicações. Os filtros da revisão são derivados dos
+candidatos. O painel escolhe gráficos pertinentes por unidade e moeda.
+O Dashboard também exibe uma página de quatro textos P1/P2 por unidade e
+período. Dashboard e Documentos reutilizam o catálogo paginado e a RPC de
+prévia limitada. A fonte oficial do Financeiro é independente dos candidatos
+por moeda e período. A publicação do frontend fica para uma etapa posterior.
 
 ## Áreas funcionais
 

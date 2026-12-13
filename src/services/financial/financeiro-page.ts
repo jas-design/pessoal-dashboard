@@ -6,11 +6,11 @@ import {
 import { getReceivables, getReceivableSummary } from "./receivables";
 import {
   getAvailableFinancialPeriods,
-  getFinancialMetricHistory,
-  getMonthlyFinancialMetrics,
+  getOfficialOverview,
   type FinancialPeriod,
   type MonthlyFinancialMetrics,
 } from "./monthly-metrics";
+import { readPeriodSelection } from "./period-selection";
 import {
   getFinancialDataMessage,
   isRealFinancialNumber,
@@ -432,7 +432,7 @@ function updatePublishedCharts(periods: FinancialPeriod[], history: MonthlyFinan
 function showLoadError(needsCompany = false) {
   setFinancialDataStatus(
     needsCompany ? "Selecione uma unidade para consultar os indicadores publicados."
-      : "Não foi possível carregar os dados financeiros. Verifique sua sessão e suas permissões."
+      : "Falha na consulta financeira. Recarregue a página para tentar novamente."
   );
   updateReceivablesUnavailable();
   updatePayablesUnavailable();
@@ -521,6 +521,25 @@ export async function loadFinanceiroPage() {
       showLoadError(true);
       return;
     }
+    const view = readSelectedView();
+    if (view === "overview") {
+      const selection = readPeriodSelection(new URLSearchParams(window.location.search));
+      const { metrics, history } = await getOfficialOverview(companyId, selection);
+      const official = document.querySelector<HTMLElement>("[data-financeiro-official]");
+      if (metrics?.data_state !== "approved") {
+        if (official) official.hidden = true;
+        setFinancialDataStatus(metrics?.data_state === "pending"
+          ? getFinancialDataMessage(metrics) : "Sem publicação oficial no período selecionado.");
+        return;
+      }
+      if (official) official.hidden = false;
+      updateMonthlySummary(metrics);
+      updatePublishedCharts(history, history);
+      setFinancialDataStatus(getFinancialDataMessage(metrics));
+      void loadUnavailableReceivables(metrics, companyId);
+      void loadUnavailablePayables(metrics, companyId);
+      return;
+    }
     const periods = await getAvailableFinancialPeriods(companyId);
     const selectedPeriod = resolveAvailableFinancialPeriod(
       periods,
@@ -533,32 +552,23 @@ export async function loadFinanceiroPage() {
     updateViewLinks();
     updateReviewLink();
 
-    const metricsPromise = getMonthlyFinancialMetrics(
-      selectedPeriod.year,
-      selectedPeriod.month,
-      companyId
-    );
-    const historyPromise = getFinancialMetricHistory(
-      selectedPeriod.year,
-      selectedPeriod.month,
-      6,
-      companyId
-    );
-
-    const [metrics, history, transactions] = await Promise.all([
-      metricsPromise,
-      historyPromise,
-      getTransactions({ companyId, startDate, endDate }),
-      loadUnavailableReceivables(selectedPeriod, companyId),
-      loadUnavailablePayables(selectedPeriod, companyId),
-    ]);
-    const chartPeriods = history.length ? history : [selectedPeriod];
-    state.transactions = transactions;
-    fillTransactionCategoryFilter(transactions);
-    renderTransactionsTable();
-    updateMonthlySummary(metrics);
-    updatePublishedCharts(chartPeriods, history);
-    setFinancialDataStatus(getFinancialDataMessage(metrics));
+    if (view === "movimentacoes") {
+      try {
+        state.transactions = await getTransactions({ companyId, startDate, endDate });
+        fillTransactionCategoryFilter(state.transactions);
+        renderTransactionsTable();
+      } catch {
+        setTableMessage("transactions", "Não foi possível carregar movimentações.", "Confira o acesso à unidade.");
+      }
+      return;
+    }
+    if (view === "receber") {
+      await loadUnavailableReceivables(selectedPeriod, companyId);
+      return;
+    }
+    if (view === "pagar") {
+      await loadUnavailablePayables(selectedPeriod, companyId);
+    }
   } catch (error) {
     console.error(
       "Erro ao carregar financeiro:",

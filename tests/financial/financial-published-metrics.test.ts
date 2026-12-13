@@ -105,17 +105,14 @@ test("Dashboard e Financeiro usam o mesmo resolvedor sem alimentar totais oficia
   assert.match(dashboard, /resolveFinancialOverview\(metrics\)/);
   assert.match(financeiro, /resolveFinancialOverview\(metrics\)/);
   assert.doesNotMatch(financeiro, /getTransactionMonthlySummar/);
-  assert.match(
-    dashboard,
-    /resolveAvailableFinancialPeriod\(periods, readPeriodFromUrl\(\)/,
-  );
-  assert.match(
-    financeiro,
-    /resolveAvailableFinancialPeriod\(\s*periods,\s*readSelectedPeriod\(\)/,
-  );
+  for (const page of [dashboard, financeiro]) {
+    assert.match(page, /readPeriodSelection\(new URLSearchParams\(window\.location\.search\)\)/);
+    assert.match(page, /getOfficialOverview\(companyId, selection\)/);
+    assert.match(page, /metrics\?\.data_state !== "approved"/);
+  }
 });
 
-test("Dashboard e Financeiro resolvem a mesma competencia publicada", () => {
+test("as telas operacionais mantêm a resolução mensal publicada", () => {
   const publishedPeriods = [{ year: 2026, month: 9 }];
   const staleUrlPeriod = { year: 2026, month: 8 };
 

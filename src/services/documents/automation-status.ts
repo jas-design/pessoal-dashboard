@@ -1,6 +1,32 @@
 import supabase from "../../lib/supabase/browser";
+import { historicalParser, normalizeCandidateReports, type CandidateRow } from "./review-indicators";
 
-const historicalParser = "kawana-12a3-historical-review-v1";
+export async function listCandidateReaderMembers(companyId: string) {
+  const { data, error } = await supabase.from("company_members").select("user_id,role")
+    .eq("company_id", companyId).in("role", ["admin", "reviewer", "viewer"]).order("user_id");
+  if (error) throw error;
+  return data;
+}
+
+export async function setCandidateReader(companyId: string, delegateId: string, grant: boolean) {
+  const { data, error } = await supabase.rpc("document_mvp_manage_candidate_reader", {
+    p_company_id: companyId, p_delegate_id: delegateId, p_grant: grant,
+  });
+  if (error || data !== grant) throw new Error("Não foi possível confirmar a alteração de leitura.");
+}
+
+export async function getAutomationReviewUnit(companyId: string, userId: string) {
+  const { data, error } = await supabase.from("companies").select("name,owner_id")
+    .eq("id", companyId).eq("is_active", true).maybeSingle();
+  if (error) throw new Error("Não foi possível confirmar o acesso à unidade.");
+  if (!data) return null;
+  if (data.owner_id === userId) return { name: data.name as string, access: "owner" as const };
+  const access = await supabase.rpc("document_mvp_can_read_candidates", { p_company_id: companyId });
+  if (access.error && access.error.code !== "PGRST202" && access.error.code !== "42883") {
+    throw new Error("Não foi possível verificar a concessão de leitura.");
+  }
+  return { name: data.name as string, access: access.data === true ? "delegated" as const : "denied" as const };
+}
 
 export async function getAutomationStatus(companyId?: string) {
   const scopedDocuments = () => {
@@ -48,76 +74,55 @@ export async function getDocumentCoverageByCategory(companyId: string) {
   }
 }
 
-export async function getAutomationCandidates(companyId: string, year: string, month: string) {
-  let read = supabase.from("document_mvp_text_results")
-    .select("document_id, period_year, period_month, evidence, documents(file_name)")
-    .eq("company_id", companyId)
-    .eq("evidence->>state", "candidate")
-    .neq("parser_version", historicalParser)
-    .order("period_year", { ascending: false })
-    .order("period_month", { ascending: false, nullsFirst: false })
-    .order("document_id")
-    .limit(100);
-  if (year && /^\d{4}$/.test(year)) read = read.eq("period_year", Number(year));
-  if (month && /^(?:0?[1-9]|1[0-2])$/.test(month)) read = read.eq("period_month", Number(month));
-  const { data, error } = await read;
-  if (error?.code === "PGRST205" || error?.code === "42P01") return null;
-  if (error) throw new Error("Não foi possível carregar os candidatos em revisão.");
-  return (data ?? []).flatMap(row => {
-    const related = Array.isArray(row.documents) ? row.documents[0] : row.documents;
-    const fileName = related?.file_name;
-    if (typeof fileName !== "string" || !Array.isArray(row.evidence?.facts)) return [];
-    return row.evidence.facts.flatMap((fact: Record<string, unknown>) => (
-      typeof fact.metric === "string" && typeof fact.amount === "number" &&
-      Number.isFinite(fact.amount) && (fact.currency === "BRL" || fact.currency === "USD") && Number.isInteger(fact.line)
-        ? [{ documentId: row.document_id, fileName, metric: fact.metric, amount: fact.amount, line: Number(fact.line), currency: fact.currency,
-          approximate: typeof fact.display_unit === "number" && fact.display_unit > 1,
-          periodKind: typeof fact.period_kind === "string" ? fact.period_kind :
-            typeof row.evidence.period_kind === "string" ? row.evidence.period_kind : "",
-          period: typeof fact.as_of === "string" ? fact.as_of :
-            Number.isInteger(row.period_month) ? `${String(row.period_month).padStart(2, "0")}/${row.period_year}` : String(row.period_year ?? "") }]
-        : []
-    ));
-  });
-}
+export async function getCandidateReports(companyId: string, unit: string, delegated: boolean) {
+  if (delegated) {
+    const pages = await Promise.all([false, true].map(async historical => {
+      const rows: CandidateRow[] = [];
+      const pageSize = 100;
+      for (let offset = 0; ; offset += pageSize) {
+        const { data, error } = await supabase.rpc("document_mvp_list_delegated_candidates", {
+          p_company_id: companyId, p_historical: historical, p_offset: offset,
+        });
+        if (error) throw error;
+        if (!Array.isArray(data)) throw new Error("Resposta inválida ao consultar candidatos.");
+        rows.push(...data);
+        if (data.length < pageSize) return normalizeCandidateReports(rows, unit, historical);
+      }
+    }));
+    const reports = pages.flat();
+    const ids = [...new Set(reports.map(report => report.documentId))];
+    const allowed = new Set<string>();
+    for (let index = 0; index < ids.length; index += 100) {
+      const { data, error } = await supabase.from("documents").select("id")
+        .eq("company_id", companyId).eq("provider", "onedrive").eq("is_deleted", false)
+        .in("id", ids.slice(index, index + 100));
+      if (error) throw error;
+      for (const doc of data) allowed.add(doc.id);
+    }
+    return reports.filter(report => allowed.has(report.documentId));
+  }
 
-export async function getHistoricalReview(companyId: string, year: string, month: string) {
-  let query = supabase.from("document_mvp_text_results")
-    .select("period_year, period_month, evidence, documents(file_name)")
-    .eq("company_id", companyId)
-    .eq("parser_version", historicalParser)
-    .eq("evidence->>state", "candidate")
-    .order("period_year", { ascending: false })
-    .order("period_month", { ascending: false })
-    .limit(100);
-  if (/^\d{4}$/.test(year)) query = query.eq("period_year", Number(year));
-  if (/^(?:0?[1-9]|1[0-2])$/.test(month)) query = query.eq("period_month", Number(month));
-  const { data, error } = await query;
-  if (error) throw new Error("Não foi possível carregar os relatórios históricos.");
-  return (data ?? []).flatMap(row => {
-    const document = Array.isArray(row.documents) ? row.documents[0] : row.documents;
-    if (typeof document?.file_name !== "string" || !Number.isInteger(row.period_year) ||
-        !Number.isInteger(row.period_month) || !row.evidence || typeof row.evidence.unit !== "string") return [];
-    const rawFacts: unknown[] = Array.isArray(row.evidence.facts) ? row.evidence.facts : [];
-    const rawReview: unknown[] = Array.isArray(row.evidence.review) ? row.evidence.review : [];
-    return [{
-      fileName: document.file_name,
-      unit: row.evidence.unit as string,
-      period: `${String(row.period_month).padStart(2, "0")}/${row.period_year}`,
-      facts: rawFacts.flatMap(f => {
-        const fact = f as { metric?: string; amountMinor?: string; currency?: string; source?: string } | null;
-        if (typeof fact?.metric !== "string" || typeof fact?.source !== "string" ||
-            fact.currency !== "BRL" || typeof fact.amountMinor !== "string" ||
-            !/^-?\d+$/.test(fact.amountMinor)) return [];
-        const minor = Number(fact.amountMinor);
-        return Number.isSafeInteger(minor) ? [{ metric: fact.metric, amount: minor / 100, source: fact.source }] : [];
-      }),
-      review: rawReview.flatMap(r => {
-        const item = r as { metric?: string; reason?: string } | null;
-        return typeof item?.metric === "string" && typeof item.reason === "string"
-          ? [{ metric: item.metric, reason: item.reason }]
-          : [];
-      }),
-    }];
-  });
+  const rows: CandidateRow[] = [];
+  const pageSize = 100;
+  for (let offset = 0; ; offset += pageSize) {
+    const { data, error } = await supabase.from("document_mvp_text_results")
+      .select("document_id, period_year, period_month, evidence, parser_version, source_etag, documents(file_name, company_id, provider, is_deleted, source_etag, text_etag:metadata->text_ingestion->>source_etag)")
+      .eq("company_id", companyId)
+      .eq("evidence->>state", "candidate")
+      .order("period_year", { ascending: false })
+      .order("period_month", { ascending: false, nullsFirst: false })
+      .order("document_id").order("parser_version").order("source_etag")
+      .range(offset, offset + pageSize - 1);
+    if (error) throw error;
+    rows.push(...data);
+    if (data.length < pageSize) {
+      const currentRows = rows.filter(row => {
+        const document = Array.isArray(row.documents) ? row.documents[0] : row.documents;
+        return document?.company_id === companyId && document.provider === "onedrive" && document.is_deleted === false &&
+          typeof row.source_etag === "string" && row.source_etag === document.source_etag &&
+          (row.parser_version === historicalParser || row.source_etag === document.text_etag);
+      });
+      return normalizeCandidateReports(currentRows, unit);
+    }
+  }
 }

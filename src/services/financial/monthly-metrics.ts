@@ -1,8 +1,12 @@
 import supabase from "../../lib/supabase/browser";
+import { getCandidateReports, getAutomationReviewUnit } from "../documents/automation-status";
+import { getDocumentPeriods, getLabiaDres } from "../documents/catalog";
+import { combinePeriods, matchesPeriod, periodKey } from "./period-selection";
 import {
   getPublishedFinancialPeriods,
   getPublishedMetricHistory,
   getPublishedMonthlyMetrics,
+  getPublishedMetricsInRange,
 } from "./published-monthly-metrics";
 
 export type FinancialDataState = "approved" | "pending" | "missing" | "unverified";
@@ -36,6 +40,68 @@ export interface MonthlyFinancialMetrics {
 export interface FinancialPeriod {
   year: number;
   month: number;
+}
+
+const publishedPeriodRequests = new Map<string, ReturnType<typeof getPublishedFinancialPeriods>>();
+const unitDataRequests = new Map<string, ReturnType<typeof readUnitFinancialData>>();
+
+async function getOfficialPeriodsForSelection(companyId: string, selection: string) {
+  return (await getAvailableFinancialPeriods(companyId, true))
+    .filter(({ year, month }) => matchesPeriod(periodKey(year, month), selection));
+}
+
+export async function getOfficialOverview(companyId: string, selection: string) {
+  const periods = await getOfficialPeriodsForSelection(companyId, selection);
+  const latest = periods[0];
+  const oldest = periods.at(-1);
+  if (latest && oldest) {
+    const history = await getPublishedMetricsInRange(companyId, oldest, latest);
+    const selectedMonth = history.at(-1);
+    const previous = history.at(-2);
+    const previousMonth = previous && selectedMonth &&
+      monthIndex(selectedMonth) - monthIndex(previous) === 1 ? previous : null;
+    return { metrics: selectedMonth ?? null, history, previousMonth };
+  }
+  const [year, month, day] = selection.split("-");
+  const metrics = month && !day ? await getPublishedMonthlyMetrics(companyId, Number(year), Number(month), true) : null;
+  return { metrics, history: metrics?.data_state === "approved" ? [metrics] : [], previousMonth: null };
+}
+
+async function readUnitFinancialData(companyId: string) {
+  const [auth, published, catalog] = await Promise.all([
+    supabase.auth.getUser(),
+    getAvailableFinancialPeriods(companyId, true).catch(() => null),
+    getDocumentPeriods(companyId).catch(() => null),
+  ]);
+  const unit = auth.data.user
+    ? await getAutomationReviewUnit(companyId, auth.data.user.id).catch(() => null) : null;
+  const [reports, dres] = await Promise.all([
+    unit && unit.access !== "denied"
+      ? getCandidateReports(companyId, unit.name, unit.access === "delegated").catch(() => null)
+      : Promise.resolve(null),
+    unit?.name === "Lábia" ? getLabiaDres(companyId).catch(() => null) : Promise.resolve(null),
+  ]);
+  const candidateKeys = reports?.flatMap(report => report.facts.map(fact => fact.periodKey)) ?? [];
+  const officialKeys = published?.map(p => periodKey(p.year, p.month)) ?? [];
+  const documentKeys = dres?.map(dre => dre.context?.key ?? "") ?? [];
+  const withYears = (keys: string[]) => keys.flatMap(key => key ? [key, key.slice(0, 4)] : []);
+  return {
+    unit, reports, dres,
+    incomplete: !catalog || !published || !unit || (unit.access !== "denied" && !reports),
+    options: combinePeriods({
+      official: withYears(officialKeys), review: withYears(candidateKeys), catalog: catalog ?? [],
+      document: documentKeys,
+    }),
+  };
+}
+
+export function getUnitFinancialData(companyId: string) {
+  let request = unitDataRequests.get(companyId);
+  if (!request) {
+    request = readUnitFinancialData(companyId);
+    unitDataRequests.set(companyId, request);
+  }
+  return request;
 }
 
 type FinancialMonthlyMetricsRow = Omit<
@@ -184,10 +250,20 @@ export async function getPreviousMonthFinancialMetrics(
 }
 
 export async function getAvailableFinancialPeriods(
-  companyId?: string
+  companyId?: string,
+  oneDriveOnly = false,
 ): Promise<FinancialPeriod[]> {
   if (companyId) {
-    return getPublishedFinancialPeriods(companyId);
+    const cacheKey = `${companyId}:${oneDriveOnly}`;
+    let request = publishedPeriodRequests.get(cacheKey);
+    if (!request) {
+      request = getPublishedFinancialPeriods(companyId, oneDriveOnly).catch(error => {
+        publishedPeriodRequests.delete(cacheKey);
+        throw error;
+      });
+      publishedPeriodRequests.set(cacheKey, request);
+    }
+    return request;
   }
 
   const { data, error } = await supabase
