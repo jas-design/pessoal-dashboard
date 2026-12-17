@@ -1,10 +1,18 @@
 # Estado verificado do projeto
 
-Última revisão operacional: 2026-12-13.
+Última revisão operacional: 2026-12-16.
 
 Este arquivo separa evidência local, verificação remota em modo somente leitura
 e informações ainda pendentes. Nenhuma constatação abaixo autoriza deploy,
 ativação de workflow, aprovação ou publicação financeira.
+
+## Templates V3 — 16/12/2026 (horário local)
+
+- Plano aprovado: [AUTOMATION_TEMPLATE_V3.md](AUTOMATION_TEMPLATE_V3.md). A migration remota `20261217004842_mvp_extraction_templates_v3` (timestamp UTC) foi aplicada com sucesso. SQL e restauração anterior versionados em `scripts/supabase/staging/mvp-template-v3*.sql`.
+- Sete templates registrados no Supabase, com allowlists preservadas. A RPC existente `document_mvp_process_families` usa o catálogo central, ordena competências classificadas recentes e prioriza relatórios primários no mesmo recorte; novos resultados carregam versão do template e prioridade. A regra de colisão exata evita somar novamente um fato e rejeita conflitos dentro do lote. Nenhum parser ou workflow substituído.
+- Após instalação: 134 registros de candidatos vigentes do OneDrive, 271 fatos em revisão, fingerprint anterior idêntico. Uma publicação financeira oficial (set/2026 Kawana) com fingerprint idêntico. ACLs das duas RPCs exclusivamente postgres/service_role, SECURITY INVOKER. Os gates transacionais de sete perfis, permissões e chamada sem alvos passaram. Advisor de segurança retornou quatro avisos preexistentes ou não relacionados às funções V3; nenhum para as duas RPCs inspecionadas.
+- Duas chamadas reais, lotes de três pela RPC usada pelo 14: status ok, processed/candidates/metrics zero em ambas. Busca dirigida FSC PF: oito documentos filtrados, quatro P2 elegíveis, zero fatos adicionais. Não reabrir exceções sem correção comprovada.
+- Não houve acesso direto a n8n/VPS nesta sessão; último estado reportado 03/13B/14 A/B e fiscal ativos, 13C inativos. Nenhuma publicação ou mudança de permissão. PGlite, build Astro, Graphify e aceite visual não executados neste ambiente; teste de regressão V3 versionado para Codex. A integração automática utiliza a mesma RPC já chamada pelo 14, mas o ciclo agendado não foi confirmado aqui.
 
 ## Worker fiscal posicional — 13/12
 
