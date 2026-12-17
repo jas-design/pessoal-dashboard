@@ -1,10 +1,16 @@
 # Estado verificado do projeto
 
-Última revisão operacional: 2026-12-16.
+Última revisão operacional: 2026-12-17.
 
 Este arquivo separa evidência local, verificação remota em modo somente leitura
 e informações ainda pendentes. Nenhuma constatação abaixo autoriza deploy,
 ativação de workflow, aprovação ou publicação financeira.
+
+## Complemento dos templates V3 — 17/12/2026
+
+- Migration `20261217155129_mvp_kawana_pdf_reconciled_v1` aplicada. Novo complemento de receita mensal a partir do PDF gerencial e âncora de despesa/resultado do XLSX histórico validado; competência, colunas, detalhe, ETag e conciliação obrigatórios. Reutiliza a RPC da Rota A quando o lote principal fica vazio; alvos explícitos continuam restritos.
+- Execução real: sete receitas (mar/2024 e jul–dez/2025) em revisão; 278 fatos vigentes (Kawana 21), repetição zero. A chamada pela RPC existente como service_role passou. RLS: sete registros para proprietário e zero para identidade sem acesso; ACL sem execução por anon/authenticated. Única competência publicada continua set/2026.
+- SQL, rollback e critérios em [AUTOMATION_TEMPLATE_V3.md](AUTOMATION_TEMPLATE_V3.md). Alterações versionadas no PR #5, ainda não incorporado a main. Nenhuma mudança direta no n8n, no frontend ou nas permissões. Cron e aceite visual autenticado não verificados neste ambiente; janeiro–junho/2025 e categorias seguem como próximos alvos.
 
 ## Templates V3 — 16/12/2026 (horário local)
 
