@@ -39,3 +39,35 @@ Leia este plano, STATUS e NEXT_TASKS, confira branch e drift antes de reaplicar 
 - Primeira chamada real: sete receitas, mar/2024 e jul–dez/2025, total 278 candidatos vigentes; Kawana passou de 14 para 21. Repetição pela própria RPC de famílias: zero novos. A chamada sob `service_role` também retornou zero; anon/authenticated não executam o complemento. RLS simulada em transação: proprietário vê sete novos registros, identidade sem vínculo vê zero. Setembro/2026 segue única competência oficial.
 - O workflow 14 continua chamando a RPC de famílias existente: complemento entra quando o lote principal agendado não tem trabalho, limitado pelo mesmo p_limit e lease. Chamadas com alvos explícitos não expandem o escopo. Sem alteração direta no workflow; execução do cron e aceite visual autenticado permanecem por verificar no VS Code.
 - Próximo: validar originais de jan–jun/2025 com variante 12A.3, focar categorias cuja soma concilie ao total e continuar os demais templates recentes primeiro. Não reprocessar indiscriminadamente nem inferir moeda da Lábia. Não alterar RLS, publicação ou tentativas esgotadas.
+
+### Complemento XLSX Kawana — 20/12/2026
+
+- Migration `20261220160246_mvp_kawana_xlsx_reconciled_v1` aplicada; SQL,
+  rollback e teste em `scripts/supabase/staging/mvp-kawana-xlsx-reconciled-v1*`
+  e `tests/document-content/mvp-kawana-xlsx-reconciled.test.mjs`. Não reaplicar.
+- O executor usa os seis documentos P1 vigentes de jan–jun/2025 e a extração
+  celular `13c-v1` vinculada ao ETag e SHA-256 do original. Só aceita valores
+  numéricos diretos e cabeçalhos da competência nas abas de receitas, despesas e
+  consolidado. Receita, despesa e resultado precisam conciliar; as nove
+  categorias precisam somar exatamente a despesa. Categorias ficam em evidence,
+  sem virar fatos aditivos. A aba `Itaú Apl Kawana` confirma a variante, mas é
+  somente revisão e não fornece saldo persistido.
+- A chamada real persistiu seis candidatos, 18 indicadores e 54 categorias. A
+  repetição gravou zero; cada competência tem exatamente um fato de receita,
+  despesa e resultado. Revisão total: 278 → 296. RLS atual: seis registros para
+  o proprietário, zero para identidade sem vínculo. Publicação oficial de
+  set/2026 e fingerprint permaneceram inalterados.
+- Competências recuperadas: jan–jun/2025. O original de junho foi validado como
+  binário local; para jan–mai, a sessão Microsoft não permitiu baixar novas
+  cópias e foram usadas as extrações celulares vigentes, já amarradas a
+  documento, ETag e SHA-256. Recuperar os cinco binários é uma verificação
+  pendente e não autoriza duplicar os fatos.
+- O workflow 14 ativo iniciou o ciclo agendado `60984`, mas não retém execuções
+  de sucesso, erro ou manuais (`saveData*=none`). Portanto, a versão ativa e a
+  chamada do complemento V3 foram verificadas, mas o ramo terminal desse ciclo
+  não pode ser auditado depois da execução. A retenção mínima sanitizada é o
+  próximo ajuste operacional.
+- Dashboard e Financeiro locais responderam HTTP 200 e carregaram os contêineres
+  e script de revisão. A regressão cobre as seis competências e as séries
+  `expense`, `net_result` e `revenue`. O aceite visual autenticado permanece
+  pendente porque o helper de navegador local não iniciou.

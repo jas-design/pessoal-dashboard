@@ -1,10 +1,46 @@
 # Estado verificado do projeto
 
-Última revisão operacional: 2026-12-17.
+Última revisão operacional: 2026-12-20.
 
 Este arquivo separa evidência local, verificação remota em modo somente leitura
 e informações ainda pendentes. Nenhuma constatação abaixo autoriza deploy,
 ativação de workflow, aprovação ou publicação financeira.
+
+## Complemento XLSX Kawana V3 — 20/12/2026
+
+- O ciclo agendado real do workflow 14 iniciou a execução `60984` em 17/12 às
+  13:45, horário de São Paulo, usando a versão ativa com 34 nós e o complemento
+  V3 pela RPC `document_mvp_process_families`. O n8n está configurado com
+  `saveDataSuccessExecution=none`, `saveDataErrorExecution=none` e
+  `saveManualExecutions=false`; por isso a execução deixou de ficar consultável
+  depois do ciclo e não há trilha por nó retida. Esse é o bloqueio real de
+  observabilidade, não evidência de falha ou sucesso do lote.
+- A migration `20261220160246_mvp_kawana_xlsx_reconciled_v1` instalou somente o
+  executor server-side para os seis XLSX P1 de jan–jun/2025. Ele exige documento
+  OneDrive e ETag vigentes, extração `13c-v1` vinculada ao SHA-256 do original,
+  células numéricas diretas, competência nas três abas, conciliação
+  receita + despesa com sinal = resultado e soma exata das nove categorias.
+  A aba `Itaú Apl Kawana` é validada como variante do layout, mas nenhum saldo
+  bancário foi persistido. Nenhuma RLS, original ou publicação foi alterada.
+- Primeira chamada como `service_role`: seis competências, seis candidatos,
+  18 indicadores e 54 linhas de categorias; repetição: zero. O total vigente em
+  revisão passou de 278 para 296. Cada combinação Kawana/competência/métrica tem
+  exatamente um fato. A RLS existente expõe os seis registros ao proprietário e
+  zero à identidade sem vínculo. A publicação oficial permaneceu somente em
+  set/2026, com fingerprint `19017436e5d5dd036d7198a0be22a293` inalterado.
+- Valores comprovados (receita, despesa, resultado): jan R$ 4.789,56,
+  R$ 81.609,92, -R$ 76.820,36; fev R$ 4.775,58, R$ 43.641,88,
+  -R$ 38.866,30; mar R$ 83.606,88, R$ 63.327,18, R$ 20.279,70;
+  abr R$ 576,78, R$ 91.360,52, -R$ 90.783,74; mai R$ 4.701,82,
+  R$ 106.387,18, -R$ 101.685,36; jun R$ 4.030,50, R$ 91.053,42,
+  -R$ 87.022,92.
+- O binário original de junho foi validado localmente pela variante estrita.
+  Para janeiro–maio, a sessão Microsoft não ficou disponível para baixar novas
+  cópias; a recuperação utilizou as extrações celulares já vinculadas aos
+  originais vigentes por documento, ETag e SHA-256. Os cinco binários locais e
+  o aceite visual autenticado continuam pendentes. As rotas locais Dashboard e
+  Financeiro responderam HTTP 200 e a regressão comprovou as séries mensais de
+  receita, despesa e resultado; o helper visual local não iniciou.
 
 ## Complemento dos templates V3 — 17/12/2026
 
