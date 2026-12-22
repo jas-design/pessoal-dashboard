@@ -1,10 +1,48 @@
 # Estado verificado do projeto
 
-Última revisão operacional: 2026-12-20.
+Última revisão operacional: 2026-12-21.
 
 Este arquivo separa evidência local, verificação remota em modo somente leitura
 e informações ainda pendentes. Nenhuma constatação abaixo autoriza deploy,
 ativação de workflow, aprovação ou publicação financeira.
+
+## Template V3.2, categorias e workflow 14 — 21/12/2026
+
+- O baseline remoto permanece em 147 candidatos vigentes e 296 indicadores em
+  revisão. Não houve novo período elegível nesta rodada: as chamadas diretas dos
+  processadores textual, de famílias e XLSX Kawana retornaram zero processados,
+  zero candidatos e zero indicadores. A fila comprovada está drenada; não foram
+  reabertas exceções nem inventados valores.
+- A cobertura comprovada por unidade/moeda é: FSC Consolidado 20 fatos BRL e 20
+  USD em 10 competências; FSC Offshore 68 USD em 18; FSC PF 95 BRL em 47;
+  IRPF-FSC 29 BRL em 7; Kawana 39 BRL em 13; Tributário 25 BRL em 6. Lábia
+  continua sem fatos porque moeda e escala não foram comprovadas. Jan–jun/2025
+  da Kawana preservam exatamente um fato de receita, despesa e resultado por
+  competência.
+- As 54 categorias conciliadas da Kawana passaram a alimentar um gráfico
+  empilhado separado, limitado às cinco maiores categorias e agrupamento
+  `Outras categorias`. O total mensal de despesas não entra como série desse
+  gráfico, evitando dupla contagem; os filtros usam somente competências
+  disponíveis e BRL permanece separado de USD. Fontes e cobertura ficaram
+  recolhidas por padrão para priorizar KPIs e gráficos.
+- O workflow 14 `F14inc12A3Pilot1` foi publicado e ativado na versão
+  `851aa6b1-dd19-4f00-ac47-5b89d92ae8cc`, com 35 nós e agenda de cinco minutos.
+  O lote de famílias passou de 3 para 10 e o reconciliador XLSX Kawana existente
+  foi inserido antes do seletor fiscal, com limite 6, repetição e saída regular
+  em exceções. Workers, rotas e credencial administrativa existentes foram
+  reutilizados; nenhuma permissão ou migration foi alterada.
+- As execuções manual `68193` e de produção `68205` foram iniciadas, mas não são
+  consultáveis após o término porque o workflow mantém
+  `saveDataSuccessExecution=none`, `saveDataErrorExecution=none` e
+  `saveManualExecutions=false`. As contagens zero acima foram comprovadas pelas
+  RPCs, não inferidas dessas execuções sem retenção.
+- No navegador local autenticado, Dashboard/Kawana exibiu empresa e período,
+  três KPIs compactos e o gráfico oficial de receitas/despesas de set/2026. A
+  sessão aberta não tem a concessão de leitura dos indicadores em revisão e a
+  própria UI informou esse estado; por isso o gráfico das categorias não pôde
+  ser aceito visualmente com dados reais nessa sessão. A RLS foi mantida: o
+  proprietário simulado lê 147 candidatos e uma identidade externa lê zero.
+  A única publicação oficial continua set/2026.
 
 ## Complemento XLSX Kawana V3 — 20/12/2026
 

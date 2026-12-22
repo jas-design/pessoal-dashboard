@@ -71,3 +71,30 @@ Leia este plano, STATUS e NEXT_TASKS, confira branch e drift antes de reaplicar 
   e script de revisão. A regressão cobre as seis competências e as séries
   `expense`, `net_result` e `revenue`. O aceite visual autenticado permanece
   pendente porque o helper de navegador local não iniciou.
+
+### Operação incremental e gráficos V3.2 — 21/12/2026
+
+- O workflow 14 ativo foi atualizado para a versão
+  `851aa6b1-dd19-4f00-ac47-5b89d92ae8cc`, com 35 nós e agenda de cinco minutos.
+  O lote da RPC de famílias passou para 10 e o reconciliador XLSX Kawana
+  existente foi encadeado antes do ramo fiscal com limite 6, retentativas e
+  continuidade por saída regular. Não foram criados workflow, worker, rota,
+  credencial ou migration paralelos.
+- As execuções `68193` (manual) e `68205` (produção) iniciaram, porém a política
+  vigente `saveData*=none` não conserva a trilha terminal. A verificação direta
+  das três RPCs retornou zero processados e zero novos fatos: o baseline segue em
+  147 candidatos, 296 indicadores e 54 categorias. Nenhuma competência nova foi
+  recuperada nesta rodada.
+- As categorias conciliadas alimentam um segundo gráfico da Kawana, independente
+  do total mensal: cinco maiores séries e `Outras categorias`. A soma por período
+  é preservada, mas `expense` nunca é incluída como categoria. O Dashboard mantém
+  KPIs e gráficos antes das fontes técnicas, que ficam recolhidas; filtros são
+  derivados dos períodos presentes e moedas não são combinadas.
+- A sessão local autenticada confirmou seleção Kawana, filtro de período, KPIs e
+  gráfico oficial. Ela não possui a concessão existente de leitura da revisão;
+  a interface informou o bloqueio e o aceite real do gráfico de categorias fica
+  pendente para uma sessão proprietária, sem qualquer mudança de RLS.
+- Cobertura vigente: FSC Consolidado 20 BRL + 20 USD; FSC Offshore 68 USD; FSC PF
+  95 BRL; IRPF-FSC 29 BRL; Kawana 39 BRL; Tributário 25 BRL. Lábia permanece sem
+  fato por moeda e escala não comprovadas. Revisão e publicação oficial continuam
+  separadas e set/2026 permanece a única competência publicada.

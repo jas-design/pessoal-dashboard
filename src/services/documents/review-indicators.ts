@@ -15,7 +15,13 @@ export interface CandidateRow {
   document_id: string;
   period_year: number | null;
   period_month: number | null;
-  evidence: { state?: string; period_kind?: string; facts?: unknown[]; review?: unknown[] } | null;
+  evidence: {
+    state?: string;
+    period_kind?: string;
+    facts?: unknown[];
+    review?: unknown[];
+    expense_categories?: unknown[];
+  } | null;
   documents: CandidateDocument | CandidateDocument[] | null;
   source_etag?: string;
   parser_version?: string;
@@ -42,6 +48,18 @@ export interface ReviewIndicator {
   state: "candidate";
 }
 
+export interface ReviewExpenseCategory {
+  category: string;
+  amount: number;
+  currency: "BRL" | "USD";
+  periodKey: string;
+  period: string;
+  documentId: string;
+  fileName: string;
+  reference: string;
+  sourceEtag: string | null;
+}
+
 export function buildReviewCharts(rows: ReviewIndicator[], priority: string[]) {
   const groups = new Map<string, ReviewIndicator[]>();
   for (const row of rows) {
@@ -61,6 +79,43 @@ export function buildReviewCharts(rows: ReviewIndicator[], priority: string[]) {
     }).filter(series => series.values.some(value => value !== null));
     return { currency, periodKind, periods, series };
   }).filter(chart => chart.series.length > 0);
+}
+
+export function buildExpenseCategoryChart(rows: ReviewExpenseCategory[], maxCategories = 5) {
+  const periods = [...new Set(rows.map(row => row.periodKey))].sort();
+  if (!periods.length || maxCategories < 1) return null;
+  const amounts = new Map<string, Set<number>>();
+  for (const row of rows) {
+    const key = JSON.stringify([row.periodKey, row.category]);
+    const values = amounts.get(key) ?? new Set<number>();
+    values.add(row.amount);
+    amounts.set(key, values);
+  }
+  const categories = [...new Set(rows.map(row => row.category))];
+  const resolved = (period: string, category: string) => {
+    const values = amounts.get(JSON.stringify([period, category]));
+    return values?.size === 1 ? [...values][0]! : null;
+  };
+  const ranked = categories.map(category => ({
+    category,
+    total: periods.reduce((sum, period) => sum + (resolved(period, category) ?? 0), 0),
+  })).sort((a, b) => b.total - a.total || a.category.localeCompare(b.category, "pt-BR"));
+  const primary = ranked.slice(0, maxCategories).map(item => item.category);
+  const remaining = ranked.slice(maxCategories).map(item => item.category);
+  const series = primary.map(category => ({
+    category,
+    values: periods.map(period => resolved(period, category)),
+  }));
+  if (remaining.length) {
+    series.push({
+      category: "Outras categorias",
+      values: periods.map(period => {
+        const values = remaining.map(category => resolved(period, category)).filter(value => value !== null);
+        return values.length ? values.reduce((sum, value) => sum + value, 0) : null;
+      }),
+    });
+  }
+  return { currency: rows[0]!.currency, periods, series };
 }
 
 export function normalizeCandidateReports(rows: CandidateRow[], unit: string, delegatedHistorical?: boolean) {
@@ -104,7 +159,21 @@ export function normalizeCandidateReports(rows: CandidateRow[], unit: string, de
       return typeof item.metric === "string" && typeof item.reason === "string"
         ? [{ metric: item.metric, reason: item.reason }] : [];
     });
-    return [{ documentId: row.document_id, fileName, unit, historical, facts, review,
+    const categoryPeriod = periodKey(row.period_year, row.period_month);
+    const expenseCategories: ReviewExpenseCategory[] = categoryPeriod
+      ? (Array.isArray(row.evidence.expense_categories) ? row.evidence.expense_categories : []).flatMap(raw => {
+          if (!raw || typeof raw !== "object") return [];
+          const item = raw as Record<string, unknown>;
+          const category = typeof item.category === "string" ? item.category.trim() : "";
+          const amount = item.amount;
+          const currency = item.currency;
+          const reference = typeof item.cell === "string" ? item.cell : "";
+          if (!category || typeof amount !== "number" || !Number.isFinite(amount) || amount < 0 ||
+              (currency !== "BRL" && currency !== "USD") || !reference) return [];
+          return [{ category, amount, currency, periodKey: categoryPeriod, period: displayPeriod(categoryPeriod),
+            documentId: row.document_id, fileName, reference, sourceEtag: row.source_etag ?? null }];
+        }) : [];
+    return [{ documentId: row.document_id, fileName, unit, historical, facts, review, expenseCategories,
       periodKey: periodKey(row.period_year, row.period_month), sourceEtag: row.source_etag ?? null }];
   });
 }
