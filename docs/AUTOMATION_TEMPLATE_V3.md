@@ -112,6 +112,10 @@ ETag, competências e evidência, com lock/lease e limite de 10 documentos.
 | FSC Consolidado / OCR | 03 e 06/2025 | 8 | 0 |
 | Kawana / XLSX por células | 01/2023 | 3 | 9 |
 
+Das 15 competências das séries recuperadas, sete são inéditas para suas
+unidades: FSC PF 01, 02, 07 e 08/2026; FSC Consolidado 03 e 06/2025;
+Kawana 01/2023.
+
 Julius Baer exige cabeçalho BRL e soma do saldo bruto com demais ativos igual
 ao total geral. FSC Consolidado reconstrói linhas do OCR com rótulos BRL/USD
 e escala explícita em milhões. Kawana exige datas coerentes em três abas,

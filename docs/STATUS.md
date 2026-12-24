@@ -17,6 +17,9 @@ ativação de workflow, aprovação ou publicação financeira.
   BRL/USD, mar e jun/2025) e XLSX Kawana por células reconciliadas (3 fatos e
   9 categorias em jan/2023). As regras exigem ETag vigente, rótulos explícitos,
   conciliação ou escala comprovada e evidência por linha/célula.
+  São sete competências inéditas por unidade: FSC PF jan, fev, jul e ago/2026;
+  FSC Consolidado mar e jun/2025; Kawana jan/2023. Os outros oito períodos
+  Julius Baer ampliam séries em competências previamente cobertas.
 - Inventário dos maiores grupos P1/P2 sem contribuição: Kawana P2, 815 PDF,
   135 OCR e 45 XLSX; Kawana P1, 215 PDF, 29 XLSX, 20 layouts gerenciais e
   9 OCR; FSC PF P2, 274 PDF, 102 XLSX, 25 OCR e 8 XLS; FSC PF P1, 24 PDF,
