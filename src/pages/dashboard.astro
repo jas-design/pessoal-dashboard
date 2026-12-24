@@ -1,5 +1,6 @@
 ---
 import RevenueExpenseChart from "../components/financial/RevenueExpenseChart.astro";
+import KawanaPilot from "../components/financial/KawanaPilot.astro";
 import AutomationMvpStatus from "../components/documents/AutomationMvpStatus.astro";
 import FinancialCompanySelect from "../components/financial/FinancialCompanySelect.astro";
 import FinancialPeriodSelect from "../components/financial/FinancialPeriodSelect.astro";
@@ -15,6 +16,7 @@ const loadingSparklinePath = "M 0 36 L 240 36";
   title="Dashboard Financeiro"
   subtitle="Indicadores e documentos por unidade."
 >
+  <div data-regular-financial-overview>
   <section class="dashboard-financial-controls" aria-label="Escopo financeiro">
     <FinancialCompanySelect targetPath="/dashboard" publishedOnly />
     <FinancialPeriodSelect shared />
@@ -46,13 +48,15 @@ const loadingSparklinePath = "M 0 36 L 240 36";
 
   </div>
   <AutomationMvpStatus manageCandidateReaders />
+  </div>
+  <KawanaPilot view="dashboard" />
 </DashboardLayout>
 
 <script>
   import { loadFinancialDashboard } from "../services/financial/dashboard-data";
 
   function loadDashboard() {
-    void loadFinancialDashboard();
+    if (document.querySelector("[data-regular-financial-overview]")) void loadFinancialDashboard();
   }
 
   if (document.readyState === "loading") {

@@ -1,0 +1,42 @@
+.kawana-pilot-link:not([hidden]) {
+  display: inline-block;
+  margin-bottom: 16px;
+  text-decoration: underline;
+}
+
+.kawana-pilot {
+  &__header, &__header nav {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 12px 20px;
+  }
+
+  &__header {
+    align-items: center;
+    justify-content: space-between;
+    margin-bottom: 16px;
+  }
+
+  &__header h2, &__header p { margin: 0; }
+  &__header a { text-decoration: underline; }
+  &__header p, dt { color: var(--color-text-muted); }
+
+  &__kpis:not([hidden]), &__charts {
+    display: grid;
+    gap: 12px;
+  }
+
+  &__kpis { grid-template-columns: repeat(auto-fit, minmax(min(100%, 175px), 1fr)); }
+  &__charts { grid-template-columns: repeat(auto-fit, minmax(min(100%, 350px), 1fr)); }
+  &__charts > section { min-width: 0; }
+  &__charts > section:last-child:nth-child(3) { grid-column: 1 / -1; }
+  &__kpis > div, &__charts > section, details { padding: 16px; }
+  dd { margin: 6px 0 0; font-size: 1.3rem; font-weight: 700; }
+  h3 { margin: 0 0 12px; font-size: 1rem; }
+  &__table { overflow-x: auto; }
+  table { width: 100%; border-collapse: collapse; }
+  th, td { padding: 12px; text-align: left; white-space: nowrap; }
+  details { margin-top: 12px; }
+  summary { cursor: pointer; }
+  li { margin-block: 6px; overflow-wrap: anywhere; }
+}

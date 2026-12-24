@@ -1,4 +1,14 @@
 # FABIO — Templates financeiros V3
+
+## Piloto de apresentação Kawana — 24/12/2026
+
+O Dashboard e o Financeiro compartilham a leitura de
+`public.dashboard_kawana_pilot_data(2025, 6, 7)` na visão “Piloto Kawana”.
+Junho tem nove categorias e uma fonte. Julho tem duas fontes e nenhuma
+categoria. A apresentação mantém os valores em BRL e o rótulo “Em revisão”.
+O recorte é fixo em junho e julho/2025 e as seções oficiais ficam na visão
+regular. A etapa foi feita no frontend, com a RPC, a RLS, os templates e
+o workflow 14 existentes.
 Aprovado por Andres em 16/12/2026. Complementa AUTOMATION_MVP_2_DAYS.md. Prazo é timebox, não garantia de cobertura total.
 
 ## Arquitetura e implementação inicial

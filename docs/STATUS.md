@@ -1,10 +1,31 @@
 # Estado verificado do projeto
 
-Última revisão operacional: 2026-12-23.
+Última revisão operacional: 2026-12-24.
 
 Este arquivo separa evidência local, verificação remota em modo somente leitura
 e informações ainda pendentes. Nenhuma constatação abaixo autoriza deploy,
 ativação de workflow, aprovação ou publicação financeira.
+
+## Piloto financeiro Kawana — 24/12/2026
+
+- Dashboard e Financeiro oferecem a visão “Piloto Kawana · Em revisão”.
+  A leitura usa exclusivamente `dashboard_kawana_pilot_data(2025, 6, 7)`
+  pelo cliente Supabase do navegador. O estado autenticado do proprietário
+  retornou as duas competências. A conta externa de teste recebeu zero
+  registros com dados e o papel anônimo recebeu acesso negado.
+- Junho/2025 tem receita de R$ 4.030,50, despesa de R$ 91.053,42, resultado
+  de −R$ 87.022,92, uma fonte e nove categorias. Julho/2025 tem receita
+  de R$ 7.344,62, despesa de R$ 74.901,78, resultado de −R$ 67.557,16,
+  duas fontes e nenhuma categoria. Todos os valores são BRL e estão em revisão.
+- O Dashboard exibe KPIs do recorte, receita × despesa e resultado por mês,
+  além da composição das despesas de junho. O Financeiro lista cada mês,
+  moeda, status, fontes e categorias existentes. A publicação oficial de
+  setembro/2026 permanece na visão regular.
+- Validação local: `npm run check` sem erros, build de 11 páginas, respostas
+  HTTP 200 nas duas rotas e 183 testes aprovados, incluindo três do piloto.
+  Seis testes foram ignorados por dependerem de arquivos ou ferramentas
+  externas. O helper de navegação local não iniciou, portanto a conferência
+  visual autenticada segue pendente. Graphify atualizado.
 
 ## Recuperação histórica V3.2 — 22–23/12/2026
 
