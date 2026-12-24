@@ -98,3 +98,36 @@ Leia este plano, STATUS e NEXT_TASKS, confira branch e drift antes de reaplicar 
   95 BRL; IRPF-FSC 29 BRL; Kawana 39 BRL; Tributário 25 BRL. Lábia permanece sem
   fato por moeda e escala não comprovadas. Revisão e publicação oficial continuam
   separadas e set/2026 permanece a única competência publicada.
+
+### Recuperação histórica V3.2 — 22–23/12/2026
+
+A migration `20261222132600_mvp_template_v32_history` acrescenta a RPC
+`document_mvp_process_history_v32` à Rota A do workflow 14. O processamento
+usa os textos vigentes 13B/13C do OneDrive, verifica owner, empresa, prioridade,
+ETag, competências e evidência, com lock/lease e limite de 10 documentos.
+
+| Família | Competências da série recuperada | Fatos | Categorias |
+| --- | --- | ---: | ---: |
+| FSC PF / Julius Baer | 02, 04–07 e 09/2025; 01–03, 05, 07–08/2026 | 12 | 0 |
+| FSC Consolidado / OCR | 03 e 06/2025 | 8 | 0 |
+| Kawana / XLSX por células | 01/2023 | 3 | 9 |
+
+Julius Baer exige cabeçalho BRL e soma do saldo bruto com demais ativos igual
+ao total geral. FSC Consolidado reconstrói linhas do OCR com rótulos BRL/USD
+e escala explícita em milhões. Kawana exige datas coerentes em três abas,
+receita mais despesa igual ao resultado e nove categorias cuja soma coincide
+com a despesa. O saldo bancário não entra nessa regra.
+
+Os lotes resultaram em 10 e 5 candidatos, com 13 e 10 fatos. A repetição
+retornou zero. O total passa a 319 fatos e 63 categorias em revisão; três
+conflitos fiscais anteriores seguem pendentes. Foram registradas 50 exceções
+Kawana por ETag após o timeout inicial. A fila 13C tem 70 XLSX e 8 OCR
+P1/P2 esgotados, reservados a diagnóstico seletivo. Os totais publicados
+continuam restritos a set/2026.
+
+O workflow 14 está ativo na versão `7df843f4-ebb6-404e-b587-fc31e86a92dc`
+(36 nós). A nova RPC é chamada entre a extração de famílias e o reconciliador
+Kawana, com as credenciais e o agendamento existentes. O perfil FSC PF prioriza
+a série de conta de investimentos. Os gráficos patrimoniais BRL/USD e o gráfico
+de categorias Kawana recebem os novos fatos pelo contrato existente de revisão.
+O aceite visual com uma sessão autorizada ainda precisa ser concluído.

@@ -1,10 +1,58 @@
 # Estado verificado do projeto
 
-Última revisão operacional: 2026-12-21.
+Última revisão operacional: 2026-12-23.
 
 Este arquivo separa evidência local, verificação remota em modo somente leitura
 e informações ainda pendentes. Nenhuma constatação abaixo autoriza deploy,
 ativação de workflow, aprovação ou publicação financeira.
+
+## Recuperação histórica V3.2 — 22–23/12/2026
+
+- O lote histórico acrescentou 15 candidatos, 23 indicadores e 9 categorias.
+  O proprietário lê 162 candidatos vigentes, com 319 fatos e 63 categorias.
+  A identidade externa de teste lê zero. A RLS segue habilitada e a publicação
+  oficial continua exclusivamente em set/2026 da Kawana.
+- Famílias admitidas: Julius Baer FSC PF (12 fatos BRL, fev/2025 a ago/2026,
+  com 12 competências da nova série), relatório FSC Consolidado OCR (8 fatos
+  BRL/USD, mar e jun/2025) e XLSX Kawana por células reconciliadas (3 fatos e
+  9 categorias em jan/2023). As regras exigem ETag vigente, rótulos explícitos,
+  conciliação ou escala comprovada e evidência por linha/célula.
+- Inventário dos maiores grupos P1/P2 sem contribuição: Kawana P2, 815 PDF,
+  135 OCR e 45 XLSX; Kawana P1, 215 PDF, 29 XLSX, 20 layouts gerenciais e
+  9 OCR; FSC PF P2, 274 PDF, 102 XLSX, 25 OCR e 8 XLS; FSC PF P1, 24 PDF,
+  5 OCR e 2 XLSX; FSC Offshore P2, 115 PDF e 18 OCR; Tributário P2, 140 PDF
+  e 42 OCR; IRPF P2, 79 PDF e 35 OCR; FSC Consolidado P1, 2 OCR; Lábia P1,
+  4 PDF e 1 XLSX. O inventário é anterior aos lotes novos. Os principais
+  motivos são template desconhecido, original necessário, evidência insuficiente,
+  capa/layout divergente, resumo fiscal conflitante e moeda/escala não comprovadas.
+- Os dois lotes reais persistiram 13 e 10 fatos, respectivamente. A repetição
+  retornou zero. A primeira tentativa excedeu o tempo de consulta ao varrer
+  planilhas incompatíveis; foram registradas 50 exceções de layout/competência
+  Kawana por ETag, sem fatos. Restam 70 XLSX e 8 OCR P1/P2 com três tentativas
+  esgotadas, além de 144 XLSX e 265 OCR extraídos. Uma nova tentativa exige
+  diagnóstico por documento ou nova ETag.
+- Migration remota `20261222132600_mvp_template_v32_history` aplicada uma vez.
+  O nome do arquivo local acompanha a versão registrada pelo Supabase. Workflow
+  14 `F14inc12A3Pilot1` ativo na versão `7df843f4-ebb6-404e-b587-fc31e86a92dc`,
+  com 36 nós, agenda de cinco minutos, RPC V3.2 limitada a 10 e credencial
+  existente. O nó tem duas tentativas e continuidade em exceção. A execução
+  manual `69865` iniciou e deixou de ser consultável com a política de retenção
+  vigente. A execução direta das RPCs comprova os lotes e a idempotência.
+- Os 23 fatos não introduziram conflitos por unidade/competência/métrica/moeda.
+  Há três conflitos anteriores do IRPF 2015, mantidos para revisão, com valores
+  divergentes ocultados nos gráficos pela resolução de séries existente.
+  Cobertura atual: FSC PF 107 BRL, FSC Consolidado 24 BRL + 24 USD, FSC Offshore
+  68 USD, Kawana 42 BRL, Tributário 25 BRL, IRPF 29 BRL. Lábia segue sem fatos.
+- A série Julius Baer foi priorizada no perfil visual FSC PF. FSC Consolidado
+  utiliza seus gráficos patrimoniais por moeda e o gráfico Kawana incorpora as
+  9 categorias novas. A leitura proprietária foi confirmada por SQL com RLS;
+  o aceite visual autenticado da revisão permanece pendente. A RPC de leitura
+  delegada atual não retorna categorias, e sua concessão não foi ampliada.
+- Verificações locais: 11 testes de conteúdo, 101 testes financeiros (4
+  dependentes de originais ignorados), 9 de leitura compartilhada, `astro check`
+  sem erros e build estático de 11 páginas. Todos os 23 novos pontos atendem
+  ao contrato de gráfico (valor numérico, moeda, período e referência de linha).
+  Graphify atualizado para 2.177 nós e 3.771 relações.
 
 ## Template V3.2, categorias e workflow 14 — 21/12/2026
 

@@ -45,7 +45,7 @@ const periodKinds: Record<string, string> = {
 };
 const reviewProfiles: Record<string, { title: string; metrics: string[] }> = {
   Kawana: { title: "Despesas e resultado · em revisão", metrics: ["expense", "total_expense", "net_result"] },
-  "FSC PF": { title: "Patrimônio e investimentos · em revisão", metrics: ["investment_consolidated_balance", "cash_and_automatic_investments_balance", "investment_equity_gross_subtotal"] },
+  "FSC PF": { title: "Patrimônio e investimentos · em revisão", metrics: ["investment_account_value", "investment_consolidated_balance", "cash_and_automatic_investments_balance", "investment_equity_gross_subtotal"] },
   "FSC Consolidado": { title: "Patrimônio · em revisão", metrics: ["net_worth", "consolidated_wealth"] },
   "FSC Offshore": { title: "Posições de investimentos · em revisão", metrics: [
     "offshore_statement_total_value", "offshore_cash_availability", "offshore_fixed_income_and_preferreds",
