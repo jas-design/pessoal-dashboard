@@ -1,10 +1,201 @@
 # Estado verificado do projeto
 
-Última revisão operacional: 2026-12-13.
+Última revisão operacional: 2026-12-26.
 
 Este arquivo separa evidência local, verificação remota em modo somente leitura
 e informações ainda pendentes. Nenhuma constatação abaixo autoriza deploy,
 ativação de workflow, aprovação ou publicação financeira.
+
+## Agosto no piloto Kawana — 26/12/2026
+
+- A RPC `dashboard_kawana_pilot_data(2025, 6, 8)` já devolvia junho, julho e
+  agosto em BRL. Agosto tem receita de R$ 3.902,16, despesa de R$ 48.391,04 e
+  resultado de −R$ 44.488,88. A diferença confere ao centavo. São duas fontes
+  e nenhuma categoria de despesa disponível no recorte de agosto.
+- O catálogo Kawana localizou os dois originais OneDrive de agosto. O
+  `08.2025 Relatório Gerencial Kawana.pdf`, ETag
+  `"{915F2C16-EC1A-4F3F-B854-55B7F0B8F51C},1"`, comprova receita pelas linhas
+  155 e 161 via `kawana-pdf-reconciled-v1`. O
+  `08.2025 Relatório Gerencial Kawana.xlsx`, ETag
+  `"{73BC63F9-3778-49C5-BC7C-8751B348540B},1"`, comprova despesa e resultado
+  em `RECEITAS X DESPESAS KWN!J8` e `J6` via
+  `kawana-12a3-historical-review-v1`. As ETags vigentes coincidem com as
+  evidências em revisão. As segundas vias do catálogo ficaram fora do recorte.
+- Agosto reusa três indicadores já persistidos em revisão. A validação
+  usou as evidências dos templates existentes e a RPC, sem download novo
+  ou reprocessamento. A etapa não gerou fatos nem categorias adicionais.
+- As duas telas consultam a faixa de junho a agosto. Os gráficos mensais
+  usam as competências efetivamente retornadas e as categorias continuam
+  visíveis apenas em junho. As colunas dos gráficos no desktop passaram
+  a ter largura estável durante a renderização, e os eixos em telas estreitas
+  mantêm julho visível e abreviam a escala do gráfico de categorias.
+- Aceite em Chrome local a 1440 px e 390 px. Dashboard e Financeiro foram
+  verificados com reprodução isolada da resposta real da RPC, incluindo
+  KPIs, gráficos, tabela mensal, fontes e estado “Em revisão”. O helper
+  do navegador da sessão falhou, portanto a autenticação ao vivo foi
+  verificada separadamente via SQL com o papel do proprietário.
+- Checagens concluídas: suíte existente, quatro testes do piloto, RPC real,
+  `npm run check`, build de 11 páginas e Graphify.
+
+## Piloto financeiro Kawana — 24/12/2026
+
+- Dashboard e Financeiro oferecem a visão “Piloto Kawana · Em revisão”.
+  A leitura usa exclusivamente `dashboard_kawana_pilot_data(2025, 6, 7)`
+  pelo cliente Supabase do navegador. O estado autenticado do proprietário
+  retornou as duas competências. A conta externa de teste recebeu zero
+  registros com dados e o papel anônimo recebeu acesso negado.
+- Junho/2025 tem receita de R$ 4.030,50, despesa de R$ 91.053,42, resultado
+  de −R$ 87.022,92, uma fonte e nove categorias. Julho/2025 tem receita
+  de R$ 7.344,62, despesa de R$ 74.901,78, resultado de −R$ 67.557,16,
+  duas fontes e nenhuma categoria. Todos os valores são BRL e estão em revisão.
+- O Dashboard exibe KPIs do recorte, receita × despesa e resultado por mês,
+  além da composição das despesas de junho. O Financeiro lista cada mês,
+  moeda, status, fontes e categorias existentes. A publicação oficial de
+  setembro/2026 permanece na visão regular.
+- Validação local: `npm run check` sem erros, build de 11 páginas, respostas
+  HTTP 200 nas duas rotas e 183 testes aprovados, incluindo três do piloto.
+  Seis testes foram ignorados por dependerem de arquivos ou ferramentas
+  externas. O helper de navegação local não iniciou, portanto a conferência
+  visual autenticada segue pendente. Graphify atualizado.
+
+## Recuperação histórica V3.2 — 22–23/12/2026
+
+- O lote histórico acrescentou 15 candidatos, 23 indicadores e 9 categorias.
+  O proprietário lê 162 candidatos vigentes, com 319 fatos e 63 categorias.
+  A identidade externa de teste lê zero. A RLS segue habilitada e a publicação
+  oficial continua exclusivamente em set/2026 da Kawana.
+- Famílias admitidas: Julius Baer FSC PF (12 fatos BRL, fev/2025 a ago/2026,
+  com 12 competências da nova série), relatório FSC Consolidado OCR (8 fatos
+  BRL/USD, mar e jun/2025) e XLSX Kawana por células reconciliadas (3 fatos e
+  9 categorias em jan/2023). As regras exigem ETag vigente, rótulos explícitos,
+  conciliação ou escala comprovada e evidência por linha/célula.
+  São sete competências inéditas por unidade: FSC PF jan, fev, jul e ago/2026;
+  FSC Consolidado mar e jun/2025; Kawana jan/2023. Os outros oito períodos
+  Julius Baer ampliam séries em competências previamente cobertas.
+- Inventário dos maiores grupos P1/P2 sem contribuição: Kawana P2, 815 PDF,
+  135 OCR e 45 XLSX; Kawana P1, 215 PDF, 29 XLSX, 20 layouts gerenciais e
+  9 OCR; FSC PF P2, 274 PDF, 102 XLSX, 25 OCR e 8 XLS; FSC PF P1, 24 PDF,
+  5 OCR e 2 XLSX; FSC Offshore P2, 115 PDF e 18 OCR; Tributário P2, 140 PDF
+  e 42 OCR; IRPF P2, 79 PDF e 35 OCR; FSC Consolidado P1, 2 OCR; Lábia P1,
+  4 PDF e 1 XLSX. O inventário é anterior aos lotes novos. Os principais
+  motivos são template desconhecido, original necessário, evidência insuficiente,
+  capa/layout divergente, resumo fiscal conflitante e moeda/escala não comprovadas.
+- Os dois lotes reais persistiram 13 e 10 fatos, respectivamente. A repetição
+  retornou zero. A primeira tentativa excedeu o tempo de consulta ao varrer
+  planilhas incompatíveis; foram registradas 50 exceções de layout/competência
+  Kawana por ETag, sem fatos. Restam 70 XLSX e 8 OCR P1/P2 com três tentativas
+  esgotadas, além de 144 XLSX e 265 OCR extraídos. Uma nova tentativa exige
+  diagnóstico por documento ou nova ETag.
+- Migration remota `20261222132600_mvp_template_v32_history` aplicada uma vez.
+  O nome do arquivo local acompanha a versão registrada pelo Supabase. Workflow
+  14 `F14inc12A3Pilot1` ativo na versão `7df843f4-ebb6-404e-b587-fc31e86a92dc`,
+  com 36 nós, agenda de cinco minutos, RPC V3.2 limitada a 10 e credencial
+  existente. O nó tem duas tentativas e continuidade em exceção. A execução
+  manual `69865` iniciou e deixou de ser consultável com a política de retenção
+  vigente. A execução direta das RPCs comprova os lotes e a idempotência.
+- Os 23 fatos não introduziram conflitos por unidade/competência/métrica/moeda.
+  Há três conflitos anteriores do IRPF 2015, mantidos para revisão, com valores
+  divergentes ocultados nos gráficos pela resolução de séries existente.
+  Cobertura atual: FSC PF 107 BRL, FSC Consolidado 24 BRL + 24 USD, FSC Offshore
+  68 USD, Kawana 42 BRL, Tributário 25 BRL, IRPF 29 BRL. Lábia segue sem fatos.
+- A série Julius Baer foi priorizada no perfil visual FSC PF. FSC Consolidado
+  utiliza seus gráficos patrimoniais por moeda e o gráfico Kawana incorpora as
+  9 categorias novas. A leitura proprietária foi confirmada por SQL com RLS;
+  o aceite visual autenticado da revisão permanece pendente. A RPC de leitura
+  delegada atual não retorna categorias, e sua concessão não foi ampliada.
+- Verificações locais: 11 testes de conteúdo, 101 testes financeiros (4
+  dependentes de originais ignorados), 9 de leitura compartilhada, `astro check`
+  sem erros e build estático de 11 páginas. Todos os 23 novos pontos atendem
+  ao contrato de gráfico (valor numérico, moeda, período e referência de linha).
+  Graphify atualizado para 2.177 nós e 3.771 relações.
+
+## Template V3.2, categorias e workflow 14 — 21/12/2026
+
+- O baseline remoto permanece em 147 candidatos vigentes e 296 indicadores em
+  revisão. Não houve novo período elegível nesta rodada: as chamadas diretas dos
+  processadores textual, de famílias e XLSX Kawana retornaram zero processados,
+  zero candidatos e zero indicadores. A fila comprovada está drenada; não foram
+  reabertas exceções nem inventados valores.
+- A cobertura comprovada por unidade/moeda é: FSC Consolidado 20 fatos BRL e 20
+  USD em 10 competências; FSC Offshore 68 USD em 18; FSC PF 95 BRL em 47;
+  IRPF-FSC 29 BRL em 7; Kawana 39 BRL em 13; Tributário 25 BRL em 6. Lábia
+  continua sem fatos porque moeda e escala não foram comprovadas. Jan–jun/2025
+  da Kawana preservam exatamente um fato de receita, despesa e resultado por
+  competência.
+- As 54 categorias conciliadas da Kawana passaram a alimentar um gráfico
+  empilhado separado, limitado às cinco maiores categorias e agrupamento
+  `Outras categorias`. O total mensal de despesas não entra como série desse
+  gráfico, evitando dupla contagem; os filtros usam somente competências
+  disponíveis e BRL permanece separado de USD. Fontes e cobertura ficaram
+  recolhidas por padrão para priorizar KPIs e gráficos.
+- O workflow 14 `F14inc12A3Pilot1` foi publicado e ativado na versão
+  `851aa6b1-dd19-4f00-ac47-5b89d92ae8cc`, com 35 nós e agenda de cinco minutos.
+  O lote de famílias passou de 3 para 10 e o reconciliador XLSX Kawana existente
+  foi inserido antes do seletor fiscal, com limite 6, repetição e saída regular
+  em exceções. Workers, rotas e credencial administrativa existentes foram
+  reutilizados; nenhuma permissão ou migration foi alterada.
+- As execuções manual `68193` e de produção `68205` foram iniciadas, mas não são
+  consultáveis após o término porque o workflow mantém
+  `saveDataSuccessExecution=none`, `saveDataErrorExecution=none` e
+  `saveManualExecutions=false`. As contagens zero acima foram comprovadas pelas
+  RPCs, não inferidas dessas execuções sem retenção.
+- No navegador local autenticado, Dashboard/Kawana exibiu empresa e período,
+  três KPIs compactos e o gráfico oficial de receitas/despesas de set/2026. A
+  sessão aberta não tem a concessão de leitura dos indicadores em revisão e a
+  própria UI informou esse estado; por isso o gráfico das categorias não pôde
+  ser aceito visualmente com dados reais nessa sessão. A RLS foi mantida: o
+  proprietário simulado lê 147 candidatos e uma identidade externa lê zero.
+  A única publicação oficial continua set/2026.
+
+## Complemento XLSX Kawana V3 — 20/12/2026
+
+- O ciclo agendado real do workflow 14 iniciou a execução `60984` em 17/12 às
+  13:45, horário de São Paulo, usando a versão ativa com 34 nós e o complemento
+  V3 pela RPC `document_mvp_process_families`. O n8n está configurado com
+  `saveDataSuccessExecution=none`, `saveDataErrorExecution=none` e
+  `saveManualExecutions=false`; por isso a execução deixou de ficar consultável
+  depois do ciclo e não há trilha por nó retida. Esse é o bloqueio real de
+  observabilidade, não evidência de falha ou sucesso do lote.
+- A migration `20261220160246_mvp_kawana_xlsx_reconciled_v1` instalou somente o
+  executor server-side para os seis XLSX P1 de jan–jun/2025. Ele exige documento
+  OneDrive e ETag vigentes, extração `13c-v1` vinculada ao SHA-256 do original,
+  células numéricas diretas, competência nas três abas, conciliação
+  receita + despesa com sinal = resultado e soma exata das nove categorias.
+  A aba `Itaú Apl Kawana` é validada como variante do layout, mas nenhum saldo
+  bancário foi persistido. Nenhuma RLS, original ou publicação foi alterada.
+- Primeira chamada como `service_role`: seis competências, seis candidatos,
+  18 indicadores e 54 linhas de categorias; repetição: zero. O total vigente em
+  revisão passou de 278 para 296. Cada combinação Kawana/competência/métrica tem
+  exatamente um fato. A RLS existente expõe os seis registros ao proprietário e
+  zero à identidade sem vínculo. A publicação oficial permaneceu somente em
+  set/2026, com fingerprint `19017436e5d5dd036d7198a0be22a293` inalterado.
+- Valores comprovados (receita, despesa, resultado): jan R$ 4.789,56,
+  R$ 81.609,92, -R$ 76.820,36; fev R$ 4.775,58, R$ 43.641,88,
+  -R$ 38.866,30; mar R$ 83.606,88, R$ 63.327,18, R$ 20.279,70;
+  abr R$ 576,78, R$ 91.360,52, -R$ 90.783,74; mai R$ 4.701,82,
+  R$ 106.387,18, -R$ 101.685,36; jun R$ 4.030,50, R$ 91.053,42,
+  -R$ 87.022,92.
+- O binário original de junho foi validado localmente pela variante estrita.
+  Para janeiro–maio, a sessão Microsoft não ficou disponível para baixar novas
+  cópias; a recuperação utilizou as extrações celulares já vinculadas aos
+  originais vigentes por documento, ETag e SHA-256. Os cinco binários locais e
+  o aceite visual autenticado continuam pendentes. As rotas locais Dashboard e
+  Financeiro responderam HTTP 200 e a regressão comprovou as séries mensais de
+  receita, despesa e resultado; o helper visual local não iniciou.
+
+## Complemento dos templates V3 — 17/12/2026
+
+- Migration `20261217155129_mvp_kawana_pdf_reconciled_v1` aplicada. Novo complemento de receita mensal a partir do PDF gerencial e âncora de despesa/resultado do XLSX histórico validado; competência, colunas, detalhe, ETag e conciliação obrigatórios. Reutiliza a RPC da Rota A quando o lote principal fica vazio; alvos explícitos continuam restritos.
+- Execução real: sete receitas (mar/2024 e jul–dez/2025) em revisão; 278 fatos vigentes (Kawana 21), repetição zero. A chamada pela RPC existente como service_role passou. RLS: sete registros para proprietário e zero para identidade sem acesso; ACL sem execução por anon/authenticated. Única competência publicada continua set/2026.
+- SQL, rollback e critérios em [AUTOMATION_TEMPLATE_V3.md](AUTOMATION_TEMPLATE_V3.md). Alterações versionadas no PR #5, ainda não incorporado a main. Nenhuma mudança direta no n8n, no frontend ou nas permissões. Cron e aceite visual autenticado não verificados neste ambiente; janeiro–junho/2025 e categorias seguem como próximos alvos.
+
+## Templates V3 — 16/12/2026 (horário local)
+
+- Plano aprovado: [AUTOMATION_TEMPLATE_V3.md](AUTOMATION_TEMPLATE_V3.md). A migration remota `20261217004842_mvp_extraction_templates_v3` (timestamp UTC) foi aplicada com sucesso. SQL e restauração anterior versionados em `scripts/supabase/staging/mvp-template-v3*.sql`.
+- Sete templates registrados no Supabase, com allowlists preservadas. A RPC existente `document_mvp_process_families` usa o catálogo central, ordena competências classificadas recentes e prioriza relatórios primários no mesmo recorte; novos resultados carregam versão do template e prioridade. A regra de colisão exata evita somar novamente um fato e rejeita conflitos dentro do lote. Nenhum parser ou workflow substituído.
+- Após instalação: 134 registros de candidatos vigentes do OneDrive, 271 fatos em revisão, fingerprint anterior idêntico. Uma publicação financeira oficial (set/2026 Kawana) com fingerprint idêntico. ACLs das duas RPCs exclusivamente postgres/service_role, SECURITY INVOKER. Os gates transacionais de sete perfis, permissões e chamada sem alvos passaram. Advisor de segurança retornou quatro avisos preexistentes ou não relacionados às funções V3; nenhum para as duas RPCs inspecionadas.
+- Duas chamadas reais, lotes de três pela RPC usada pelo 14: status ok, processed/candidates/metrics zero em ambas. Busca dirigida FSC PF: oito documentos filtrados, quatro P2 elegíveis, zero fatos adicionais. Não reabrir exceções sem correção comprovada.
+- Não houve acesso direto a n8n/VPS nesta sessão; último estado reportado 03/13B/14 A/B e fiscal ativos, 13C inativos. Nenhuma publicação ou mudança de permissão. PGlite, build Astro, Graphify e aceite visual não executados neste ambiente; teste de regressão V3 versionado para Codex. A integração automática utiliza a mesma RPC já chamada pelo 14, mas o ciclo agendado não foi confirmado aqui.
 
 ## Worker fiscal posicional — 13/12
 

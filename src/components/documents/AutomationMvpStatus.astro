@@ -22,8 +22,8 @@ const { manageCandidateReaders = false } = Astro.props;
       </table>
     </div>
   </details>
-  <section data-dashboard-texts aria-labelledby="dashboard-texts-title">
-    <h3 id="dashboard-texts-title">Fontes documentais</h3>
+  <details class="dashboard-document-sources" data-dashboard-texts>
+    <summary id="dashboard-texts-title">Fontes documentais</summary>
     <label hidden data-dashboard-texts-dre-filter><input type="checkbox" data-dashboard-texts-dre /> Somente DREs</label>
     <p data-dashboard-texts-status role="status">Selecione uma unidade para consultar os documentos.</p>
     <div class="dashboard-relevant-texts" data-dashboard-texts-items></div>
@@ -32,7 +32,7 @@ const { manageCandidateReaders = false } = Astro.props;
       <button type="button" class="button-small" data-dashboard-texts-next>Próxima</button>
     </nav>
     <a href="/documentos/?priority=text" data-automation-documents-link>Ver documentos</a>
-  </section>
+  </details>
   <details class="unit-coverage">
     <summary>Cobertura e acesso</summary>
     <p data-automation-coverage role="status">Carregando cobertura…</p>

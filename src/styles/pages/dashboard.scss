@@ -70,6 +70,12 @@
   h3 { margin: 0; font-size: 1rem; }
 }
 
+.dashboard-document-sources {
+  padding-block: 4px;
+
+  &[open] > summary { margin-block-end: 12px; }
+}
+
 .unit-review-table {
   overflow-x: auto;
   margin-block-start: 8px;

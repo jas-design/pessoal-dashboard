@@ -1,5 +1,10 @@
 import { getAutomationStatus, getDocumentCoverageByCategory, listCandidateReaderMembers, setCandidateReader } from "../../services/documents/automation-status";
-import { buildReviewCharts, type ReviewIndicator } from "../../services/documents/review-indicators";
+import {
+  buildExpenseCategoryChart,
+  buildReviewCharts,
+  type ReviewExpenseCategory,
+  type ReviewIndicator,
+} from "../../services/documents/review-indicators";
 import { getUnitFinancialData } from "../../services/financial/monthly-metrics";
 import { displayPeriod, matchesPeriod, readPeriodSelection } from "../../services/financial/period-selection";
 import { loadDashboardTexts } from "./dashboard-texts";
@@ -40,7 +45,7 @@ const periodKinds: Record<string, string> = {
 };
 const reviewProfiles: Record<string, { title: string; metrics: string[] }> = {
   Kawana: { title: "Despesas e resultado · em revisão", metrics: ["expense", "total_expense", "net_result"] },
-  "FSC PF": { title: "Patrimônio e investimentos · em revisão", metrics: ["investment_consolidated_balance", "cash_and_automatic_investments_balance", "investment_equity_gross_subtotal"] },
+  "FSC PF": { title: "Patrimônio e investimentos · em revisão", metrics: ["investment_account_value", "investment_consolidated_balance", "cash_and_automatic_investments_balance", "investment_equity_gross_subtotal"] },
   "FSC Consolidado": { title: "Patrimônio · em revisão", metrics: ["net_worth", "consolidated_wealth"] },
   "FSC Offshore": { title: "Posições de investimentos · em revisão", metrics: [
     "offshore_statement_total_value", "offshore_cash_availability", "offshore_fixed_income_and_preferreds",
@@ -124,6 +129,39 @@ async function renderReviewCharts(
     } catch {
       section.textContent = "Gráfico indisponível. Consulte os valores na tabela.";
     }
+  }
+}
+
+async function renderExpenseCategoryChart(container: HTMLElement, rows: ReviewExpenseCategory[]) {
+  const chart = buildExpenseCategoryChart(rows);
+  if (!chart) return;
+  const { default: ApexCharts } = await import("apexcharts");
+  const styles = getComputedStyle(document.documentElement);
+  const section = document.createElement("section");
+  const title = document.createElement("h3");
+  title.textContent = `Composição das despesas · ${chart.currency}`;
+  const canvas = document.createElement("div");
+  canvas.setAttribute("aria-label", title.textContent);
+  section.append(title, canvas);
+  container.append(section);
+  container.hidden = false;
+  const compact = moneyFormatter(chart.currency, true);
+  const graph = new ApexCharts(canvas, {
+    chart: { type: "bar", height: 260, stacked: true, toolbar: { show: false }, fontFamily: "inherit",
+      foreColor: styles.getPropertyValue("--color-text-primary").trim() || styles.color },
+    colors: ["#405b8c", "#317564", "#906831", "#76557d", "#546675", "#9a9a91"],
+    series: chart.series.map(series => ({ name: series.category, data: series.values })),
+    xaxis: { categories: chart.periods.map(displayPeriod), labels: { hideOverlappingLabels: true } },
+    yaxis: { labels: { formatter: (value: number) => compact.format(value) } },
+    tooltip: { y: { formatter: (value: number) => moneyFormatter(chart.currency).format(value) } },
+    plotOptions: { bar: { columnWidth: chart.periods.length === 1 ? "35%" : "62%", borderRadius: 2 } },
+    dataLabels: { enabled: false },
+    legend: { position: "bottom" },
+  });
+  try {
+    await graph.render();
+  } catch {
+    section.textContent = "Composição das despesas indisponível.";
   }
 }
 
@@ -301,6 +339,8 @@ export async function loadAutomationMvpStatus() {
   const rows = reports.flatMap(report => report.facts)
     .filter(fact => matchesPeriod(fact.periodKey, selection))
     .sort((a, b) => b.periodKey.localeCompare(a.periodKey));
+  const expenseCategories = reports.flatMap(report => report.expenseCategories)
+    .filter(category => matchesPeriod(category.periodKey, selection));
   list.replaceChildren(...rows.map(fact => {
     const tr = document.createElement("tr");
     const formatted = moneyFormatter(fact.currency).format(fact.amount);
@@ -320,6 +360,7 @@ export async function loadAutomationMvpStatus() {
   const chartBudget = isDashboard && reviewUnit.name === "Kawana" ? 1 : 2;
   try {
     await renderReviewCharts(positionCharts, kpis, rows, profile?.metrics ?? [], chartBudget, isDashboard);
+    if (reviewUnit.name === "Kawana") await renderExpenseCategoryChart(positionCharts, expenseCategories);
   } catch {
     status.hidden = false;
     status.textContent = "Gráfico indisponível. Consulte os valores na tabela.";
