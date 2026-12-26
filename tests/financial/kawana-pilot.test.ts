@@ -25,20 +25,31 @@ const july = {
   ...june, period_month: 7, revenue: 7344.62, expense: "74901.78",
   net_result: -67557.16, source_count: 2, categories: [],
 };
+const august = {
+  ...july, period_month: 8, revenue: "3902.16", expense: 48391.04, net_result: "-44488.88",
+};
 
 test("POST da RPC limita o recorte e conserva totais, BRL, revisão e fontes", async () => {
-  const { supabase, requests } = client([july, { ...june, period_month: 8 }, june, { ...june, currency: "USD" }]);
+  const { supabase, requests } = client([august, july, { ...june, period_month: 9 }, june, { ...june, currency: "USD" }]);
   const rows = await getKawanaPilotData(supabase);
   assert.deepEqual(requests, [{
     url: "https://pilot.example/rest/v1/rpc/dashboard_kawana_pilot_data", method: "POST",
-    body: { p_year: 2025, p_month_from: 6, p_month_to: 7 },
+    body: { p_year: 2025, p_month_from: 6, p_month_to: 8 },
   }]);
   assert.deepEqual(rows.map(row => [
     row.month, row.revenue, row.expense, row.result, row.currency, row.status, row.sources, row.categories.length,
   ]), [
     [6, 4030.5, 91053.42, -87022.92, "BRL", "Em revisão", 1, 9],
     [7, 7344.62, 74901.78, -67557.16, "BRL", "Em revisão", 2, 0],
+    [8, 3902.16, 48391.04, -44488.88, "BRL", "Em revisão", 2, 0],
   ]);
+});
+
+test("omite agosto quando a RPC retorna apenas a linha vazia da competência", async () => {
+  const { supabase } = client([june, july, {
+    ...august, revenue: null, expense: null, net_result: null, source_count: 0, data_status: "partial",
+  }]);
+  assert.deepEqual((await getKawanaPilotData(supabase)).map(row => row.month), [6, 7]);
 });
 
 test("preserva zero documentado e mantém lacunas e categorias ausentes", async () => {

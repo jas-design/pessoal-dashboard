@@ -27,9 +27,12 @@
   }
 
   &__kpis { grid-template-columns: repeat(auto-fit, minmax(min(100%, 175px), 1fr)); }
-  &__charts { grid-template-columns: repeat(auto-fit, minmax(min(100%, 350px), 1fr)); }
+  &__charts { grid-template-columns: minmax(0, 1fr); }
+  @media (min-width: 1050px) {
+    &__charts { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  }
   &__charts > section { min-width: 0; }
-  &__charts > section:last-child:nth-child(3) { grid-column: 1 / -1; }
+  &__category-chart { grid-column: 1 / -1; }
   &__kpis > div, &__charts > section, details { padding: 16px; }
   dd { margin: 6px 0 0; font-size: 1.3rem; font-weight: 700; }
   h3 { margin: 0 0 12px; font-size: 1rem; }

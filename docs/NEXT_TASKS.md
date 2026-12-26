@@ -3,10 +3,10 @@
 Plano de implementação vigente: [AUTOMATION_TEMPLATE_V3.md](AUTOMATION_TEMPLATE_V3.md). O plano 2.0 permanece histórico.
 
 O piloto Kawana está disponível em `/dashboard?pilot=kawana` e
-`/financeiro?pilot=kawana`. O recorte desta etapa termina em julho/2025.
-O aceite visual com dados reais deve usar uma sessão já autorizada. O helper
-do navegador local não iniciou nesta rodada. As tarefas de expansão abaixo
-permanecem fora do piloto.
+`/financeiro?pilot=kawana`. O recorte atual termina em agosto/2025, com
+categorias somente em junho. A RPC real foi conferida em leitura e a interface
+foi exercitada separadamente com respostas controladas. Qualquer ampliação
+futura exige evidência vigente e conciliação da competência.
 
 1. Preservar os 319 fatos em revisão, as 63 categorias conciliadas, os 162
    candidatos vigentes e a publicação oficial de set/2026. As migrations

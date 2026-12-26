@@ -1,10 +1,41 @@
 # Estado verificado do projeto
 
-Última revisão operacional: 2026-12-24.
+Última revisão operacional: 2026-12-26.
 
 Este arquivo separa evidência local, verificação remota em modo somente leitura
 e informações ainda pendentes. Nenhuma constatação abaixo autoriza deploy,
 ativação de workflow, aprovação ou publicação financeira.
+
+## Agosto no piloto Kawana — 26/12/2026
+
+- A RPC `dashboard_kawana_pilot_data(2025, 6, 8)` já devolvia junho, julho e
+  agosto em BRL. Agosto tem receita de R$ 3.902,16, despesa de R$ 48.391,04 e
+  resultado de −R$ 44.488,88. A diferença confere ao centavo. São duas fontes
+  e nenhuma categoria de despesa disponível no recorte de agosto.
+- O catálogo Kawana localizou os dois originais OneDrive de agosto. O
+  `08.2025 Relatório Gerencial Kawana.pdf`, ETag
+  `"{915F2C16-EC1A-4F3F-B854-55B7F0B8F51C},1"`, comprova receita pelas linhas
+  155 e 161 via `kawana-pdf-reconciled-v1`. O
+  `08.2025 Relatório Gerencial Kawana.xlsx`, ETag
+  `"{73BC63F9-3778-49C5-BC7C-8751B348540B},1"`, comprova despesa e resultado
+  em `RECEITAS X DESPESAS KWN!J8` e `J6` via
+  `kawana-12a3-historical-review-v1`. As ETags vigentes coincidem com as
+  evidências em revisão. As segundas vias do catálogo ficaram fora do recorte.
+- Agosto reusa três indicadores já persistidos em revisão. A validação
+  usou as evidências dos templates existentes e a RPC, sem download novo
+  ou reprocessamento. A etapa não gerou fatos nem categorias adicionais.
+- As duas telas consultam a faixa de junho a agosto. Os gráficos mensais
+  usam as competências efetivamente retornadas e as categorias continuam
+  visíveis apenas em junho. As colunas dos gráficos no desktop passaram
+  a ter largura estável durante a renderização, e os eixos em telas estreitas
+  mantêm julho visível e abreviam a escala do gráfico de categorias.
+- Aceite em Chrome local a 1440 px e 390 px. Dashboard e Financeiro foram
+  verificados com reprodução isolada da resposta real da RPC, incluindo
+  KPIs, gráficos, tabela mensal, fontes e estado “Em revisão”. O helper
+  do navegador da sessão falhou, portanto a autenticação ao vivo foi
+  verificada separadamente via SQL com o papel do proprietário.
+- Checagens concluídas: suíte existente, quatro testes do piloto, RPC real,
+  `npm run check`, build de 11 páginas e Graphify.
 
 ## Piloto financeiro Kawana — 24/12/2026
 

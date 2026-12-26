@@ -1,5 +1,15 @@
 # FABIO — Templates financeiros V3
 
+## Piloto Kawana com agosto — 26/12/2026
+
+O serviço compartilhado chama `dashboard_kawana_pilot_data(2025, 6, 8)`.
+A RPC retorna três competências em BRL. Agosto reusa a receita já comprovada
+no PDF original e a despesa e o resultado do XLSX original, com as ETags
+vigentes e o estado de revisão. A conciliação de agosto é
+R$ 3.902,16 − R$ 48.391,04 = −R$ 44.488,88. As nove categorias de junho são
+o único detalhamento por categoria disponível. As séries e linhas são
+montadas a partir das competências retornadas com dados.
+
 ## Piloto de apresentação Kawana — 24/12/2026
 
 O Dashboard e o Financeiro compartilham a leitura de

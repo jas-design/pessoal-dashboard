@@ -3,7 +3,10 @@ import { getKawanaPilotData } from "../../services/financial/kawana-pilot";
 
 type PilotMonths = Awaited<ReturnType<typeof getKawanaPilotData>>;
 const money = new Intl.NumberFormat("pt-BR", { style: "currency", currency: "BRL" });
-const label = (month: number) => month === 6 ? "Junho/2025" : "Julho/2025";
+const compactAxis = new Intl.NumberFormat("pt-BR", { notation: "compact", maximumFractionDigits: 1 });
+const monthList = new Intl.ListFormat("pt-BR");
+const pilotMonthLabels: Record<number, string> = { 6: "Junho/2025", 7: "Julho/2025", 8: "Agosto/2025" };
+const label = (month: number) => pilotMonthLabels[month]!;
 const format = (value: number | null) => value === null ? "—" : money.format(value);
 
 function renderTable(panel: HTMLElement, months: PilotMonths) {
@@ -44,7 +47,7 @@ async function renderDashboard(panel: HTMLElement, months: PilotMonths) {
     panel.querySelector(`[data-pilot-total="${key}"]`)!.textContent = format(total);
   }
   const kpis = panel.querySelector("[data-pilot-kpis]");
-  kpis?.setAttribute("aria-label", `Totais · ${months.map(month => label(month.month)).join(" e ")}`);
+  kpis?.setAttribute("aria-label", `Totais · ${monthList.format(months.map(month => label(month.month)))}`);
   kpis?.removeAttribute("hidden");
   const charts = panel.querySelector("[data-pilot-charts]");
   if (!charts) return;
@@ -54,6 +57,7 @@ async function renderDashboard(panel: HTMLElement, months: PilotMonths) {
   async function chart(title: string, categories: string[], series: { name: string; data: (number | null)[] }[], horizontal = false) {
     const section = document.createElement("section");
     section.className = "card";
+    section.classList.toggle("kawana-pilot__category-chart", horizontal);
     const heading = document.createElement("h3");
     heading.textContent = title;
     const canvas = document.createElement("div");
@@ -70,6 +74,12 @@ async function renderDashboard(panel: HTMLElement, months: PilotMonths) {
       xaxis: { categories, ...(horizontal ? { labels: axisMoney } : {}) },
       yaxis: horizontal ? undefined : { labels: axisMoney },
       tooltip: { y: { formatter: format } },
+      responsive: [{
+        breakpoint: 520,
+        options: horizontal
+          ? { xaxis: { tickAmount: 2, labels: { formatter: (value: number) => compactAxis.format(value) } } }
+          : { xaxis: { labels: { rotate: -45, rotateAlways: true, hideOverlappingLabels: false } } },
+      }],
     }).render();
   }
 
@@ -103,7 +113,7 @@ export async function loadKawanaPilot() {
       message.textContent = "Nenhum dado do piloto disponível para esta sessão.";
       return;
     }
-    panel.querySelector("[data-pilot-period]")!.textContent = ` · ${months.map(month => label(month.month)).join(" e ")}`;
+    panel.querySelector("[data-pilot-period]")!.textContent = ` · ${monthList.format(months.map(month => label(month.month)))}`;
     if (panel.dataset.kawanaPilot === "dashboard") await renderDashboard(panel, months);
     else renderTable(panel, months);
     message.hidden = true;
