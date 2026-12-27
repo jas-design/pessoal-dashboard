@@ -1,6 +1,12 @@
 import assert from "node:assert/strict";
 import test from "node:test";
-import { buildReviewCharts, normalizeCandidateReports, historicalParser, type CandidateRow } from "../../src/services/documents/review-indicators";
+import {
+  buildExpenseCategoryChart,
+  buildReviewCharts,
+  normalizeCandidateReports,
+  historicalParser,
+  type CandidateRow,
+} from "../../src/services/documents/review-indicators";
 import { combinePeriods, matchesPeriod, periodKey, readLabiaDreContext, readPeriodSelection, writePeriodSelection } from "../../src/services/financial/period-selection";
 
 function row(overrides: Partial<CandidateRow> = {}): CandidateRow {
@@ -115,6 +121,56 @@ test("gráficos separam rubricas e moedas e preservam lacunas e conflitos", () =
   assert.deepEqual(usd?.periods, ["2025-05"]);
   assert.deepEqual(usd?.series[0]?.values, [2]);
   assert.deepEqual(buildReviewCharts([], []), []);
+});
+
+test("gráficos exibem os indicadores XLSX reconciliados da Kawana", () => {
+  const periods = [
+    [1, 4789.56, 81609.92, -76820.36],
+    [2, 4775.58, 43641.88, -38866.30],
+    [3, 83606.88, 63327.18, 20279.70],
+    [4, 576.78, 91360.52, -90783.74],
+    [5, 4701.82, 106387.18, -101685.36],
+    [6, 4030.50, 91053.42, -87022.92],
+  ];
+  const rows = normalizeCandidateReports(periods.map(([month, revenue, expense, netResult]) => row({
+    period_month: month,
+    parser_version: "kawana-xlsx-cells-reconciled-v1",
+    evidence: { state: "candidate", period_kind: "monthly", facts: [
+      { metric: "revenue", currency: "BRL", amount: revenue, line: 20 },
+      { metric: "expense", currency: "BRL", amount: expense, line: 8 },
+      { metric: "net_result", currency: "BRL", amount: netResult, line: 6 },
+    ] },
+  })), "Kawana").flatMap(report => report.facts);
+
+  const [chart] = buildReviewCharts(rows, ["expense", "total_expense", "net_result"]);
+  assert.deepEqual(chart?.periods, ["2025-01", "2025-02", "2025-03", "2025-04", "2025-05", "2025-06"]);
+  assert.deepEqual(chart?.series.map(series => series.metric), ["expense", "net_result", "revenue"]);
+  assert.deepEqual(chart?.series[2]?.values, periods.map(period => period[1]));
+});
+
+test("categorias Kawana alimentam gráfico separado sem repetir o total mensal", () => {
+  const reports = normalizeCandidateReports([1, 2].map(month => row({
+    period_month: month,
+    evidence: {
+      state: "candidate",
+      period_kind: "monthly",
+      facts: [{ metric: "expense", currency: "BRL", amount: month * 100, line: 8 }],
+      expense_categories: Array.from({ length: 9 }, (_, index) => ({
+        category: `Categoria ${index + 1}`,
+        amount: index === 8 ? month * 20 : month * 10,
+        currency: "BRL",
+        cell: `${String.fromCharCode(66 + month)}${index + 9}`,
+      })),
+    },
+  })), "Kawana");
+  const categories = reports.flatMap(report => report.expenseCategories);
+  const chart = buildExpenseCategoryChart(categories);
+  assert.equal(categories.length, 18);
+  assert.deepEqual(chart?.periods, ["2025-01", "2025-02"]);
+  assert.equal(chart?.series.length, 6);
+  assert.equal(chart?.series.some(series => series.category === "Despesas"), false);
+  assert.equal(chart?.series.flatMap(series => series.values)
+    .reduce<number>((sum, value) => sum + (value ?? 0), 0), 300);
 });
 
 test("posições Offshore mantêm total e componentes como séries independentes", () => {

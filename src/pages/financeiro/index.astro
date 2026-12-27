@@ -1,5 +1,6 @@
 ---
 import AccountSummaryCard from "../../components/financial/AccountSummaryCard.astro";
+import KawanaPilot from "../../components/financial/KawanaPilot.astro";
 import AutomationMvpStatus from "../../components/documents/AutomationMvpStatus.astro";
 import CashFlowChart from "../../components/financial/CashFlowChart.astro";
 import FinancialCompanySelect from "../../components/financial/FinancialCompanySelect.astro";
@@ -14,6 +15,7 @@ import "../../styles/pages/financial.scss";
   title="Financeiro"
   subtitle="Visao completa da sua saude financeira."
 >
+  <div data-regular-financial-overview>
   <section class="financeiro-page" data-financeiro-page>
     <div class="financeiro-page__toolbar" aria-label="Controles financeiros">
       <FinancialPeriodSelect targetPath="/financeiro" shortYear shared />
@@ -302,14 +304,18 @@ import "../../styles/pages/financial.scss";
     </section>
   </section>
   <AutomationMvpStatus />
+  </div>
+  <KawanaPilot view="financeiro" />
 </DashboardLayout>
 
 <script>
   import { loadFinanceiroPage } from "../../services/financial/financeiro-page";
 
-  if (document.readyState === "loading") {
-    document.addEventListener("DOMContentLoaded", loadFinanceiroPage, { once: true });
-  } else {
-    loadFinanceiroPage();
+  if (document.querySelector("[data-regular-financial-overview]")) {
+    if (document.readyState === "loading") {
+      document.addEventListener("DOMContentLoaded", loadFinanceiroPage, { once: true });
+    } else {
+      loadFinanceiroPage();
+    }
   }
 </script>

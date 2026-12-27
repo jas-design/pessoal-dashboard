@@ -1,0 +1,68 @@
+---
+import "../../styles/pages/kawana-pilot.scss";
+
+interface Props { view: "dashboard" | "financeiro" }
+const { view } = Astro.props;
+const dashboard = view === "dashboard";
+const path = dashboard ? "/dashboard" : "/financeiro";
+const otherPath = dashboard ? "/financeiro" : "/dashboard";
+---
+
+<div data-kawana-pilot-entry>
+  <a class="kawana-pilot-link" href={`${path}?pilot=kawana`} data-kawana-pilot-open>Piloto Kawana · Em revisão</a>
+  <section class="kawana-pilot" data-kawana-pilot={view} aria-labelledby="kawana-pilot-title" hidden>
+    <header class="kawana-pilot__header">
+      <div>
+        <h2 id="kawana-pilot-title">Kawana · Piloto financeiro</h2>
+        <p>Em revisão · BRL<span data-pilot-period></span></p>
+      </div>
+      <nav aria-label="Navegação do piloto">
+        <a href={`${otherPath}?pilot=kawana`}>{dashboard ? "Ver no Financeiro" : "Ver no Dashboard"}</a>
+        <a href={path}>Sair do piloto</a>
+      </nav>
+    </header>
+    <p data-pilot-message role="status">Carregando piloto…</p>
+    {dashboard ? (
+      <>
+        <dl class="kawana-pilot__kpis" data-pilot-kpis hidden>
+          <div class="card"><dt>Receita</dt><dd data-pilot-total="revenue"></dd></div>
+          <div class="card"><dt>Despesa</dt><dd data-pilot-total="expense"></dd></div>
+          <div class="card"><dt>Resultado</dt><dd data-pilot-total="result"></dd></div>
+        </dl>
+        <div class="kawana-pilot__charts" data-pilot-charts></div>
+      </>
+    ) : (
+      <>
+        <div class="card kawana-pilot__table" data-pilot-table hidden role="region" aria-label="Indicadores mensais em revisão" tabindex="0">
+          <table>
+            <thead><tr>
+              <th scope="col">Competência</th><th scope="col">Receita</th>
+              <th scope="col">Despesa</th><th scope="col">Resultado</th>
+              <th scope="col">Moeda</th><th scope="col">Status</th><th scope="col">Fontes</th>
+            </tr></thead>
+            <tbody data-pilot-rows></tbody>
+          </table>
+        </div>
+        <div data-pilot-categories></div>
+      </>
+    )}
+  </section>
+</div>
+
+<script is:inline>
+  const pilotEntry = document.querySelector("[data-kawana-pilot-entry]");
+  const regularOverview = document.querySelector("[data-regular-financial-overview]");
+  if (pilotEntry && regularOverview) {
+    regularOverview.before(pilotEntry);
+    if (new URLSearchParams(location.search).get("pilot") === "kawana") {
+      regularOverview.remove();
+      pilotEntry.querySelector("[data-kawana-pilot-open]").hidden = true;
+      pilotEntry.querySelector("[data-kawana-pilot]").hidden = false;
+    }
+  }
+</script>
+
+<script>
+  import { loadKawanaPilot } from "../../scripts/financial/kawana-pilot";
+  void loadKawanaPilot();
+</script>
