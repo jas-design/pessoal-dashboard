@@ -6,6 +6,30 @@ Este arquivo separa evidência local, verificação remota em modo somente leitu
 e informações ainda pendentes. Nenhuma constatação abaixo autoriza deploy,
 ativação de workflow, aprovação ou publicação financeira.
 
+## Lacunas Kawana V3 — 27/12/2026
+
+- O workflow 14 gravou sete candidatos para jan, fev e abr–ago/2024,
+  com **21 fatos BRL e 57 categorias**. O reconciliador reutiliza o
+  conteúdo 13C de ETag vigente e compara as três abas. O mês de junho
+  exige as fórmulas exatas do original e duas somas independentes.
+  Abril tem totais conciliados e categorias omitidas por crédito no
+  detalhamento, incompatível com a série de despesas não negativas.
+- Mar/2026 permanece ausente. O original catalogado aponta para ETag
+  `"{36EEC8C7-046F-4DB6-8264-500ABC1BA840},2"`, enquanto o conteúdo extraído
+  pertence a `,1`. A cópia de 518.085 bytes baixada pelo Excel Web difere
+  do tamanho catalogado de 516.870 bytes, logo seu SHA-256 não foi
+  associado à ETag vigente. No teste local, o 12A.3 retornou
+  `ambiguous_revenue_source`. Nenhum candidato foi gravado para março.
+- A migration `20261227164113` substituiu apenas o reconciliador chamado
+  pelo workflow existente. As execuções 79234 e 79236 drenaram o lote.
+  O retry retornou zero, a auditoria encontrou zero duplicatas, e o
+  total passou de 331 para 352 fatos e de 166 para 173 candidatos.
+  Set/2026 permanece a única publicação oficial.
+- Chrome local em 1440 e 390 px, com reprodução das respostas reais,
+  confirmou 32 competências nos gráficos e na tabela, com 120 categorias
+  em 13 meses. Check, build de 11 páginas, testes de conteúdo e leitura,
+  teste de idempotência e Graphify concluídos.
+
 ## Histórico Kawana ampliado — 26–27/12/2026
 
 - O workflow 14 chamou o reconciliador XLSX existente após as migrations

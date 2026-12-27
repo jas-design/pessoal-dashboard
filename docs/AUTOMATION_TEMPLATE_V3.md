@@ -1,5 +1,19 @@
 # FABIO — Templates financeiros V3
 
+## Variante compacta Kawana 2024 — 27/12/2026
+
+A migration `20261227164113` amplia o reconciliador XLSX existente do workflow
+14 para jan, fev e abr–ago/2024, com extração 13C e ETag coincidentes. São
+21 fatos e 57 categorias novas. Nos relatórios compactos, o detalhe usa
+as linhas 9–18 e omite células vazias. A gravação de categorias depende
+da conciliação exata em centavos e exclui o detalhamento de abril, que
+contém um crédito. Junho usa apenas as fórmulas observadas, com
+conferência das despesas nas duas abas.
+
+O histórico compartilhado passou a 32 competências. Mar/2026 segue como
+lacuna por falta de binário confirmado na ETag atual e receita ambígua
+no teste local do parser 12A.3.
+
 ## Histórico comprovado Kawana — 26–27/12/2026
 
 O reconciliador XLSX chamado pelo workflow 14 passou a admitir os quatro

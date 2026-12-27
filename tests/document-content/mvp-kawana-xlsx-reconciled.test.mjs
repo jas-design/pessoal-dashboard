@@ -98,6 +98,48 @@ test('persiste três indicadores e categorias conciliadas sem duplicar', async (
     assert.deepEqual(historical[0].evidence.expense_categories,[]);
     assert.equal(historical[0].evidence.reconciliation.category_status,'not_reconciled');
     assert.equal(historical[0].evidence.reconciliation.category_total,null);
+
+    await db.exec('reset role');
+    await db.exec(await readFile(new URL('../../supabase/migrations/20261227164113_kawana_xlsx_compact_2024.sql', import.meta.url), 'utf8'));
+    for (const [suffix, month, col] of [['5',1,'C'],['6',6,'H']]) {
+      const id = `10000000-0000-4000-8000-00000000000${suffix}`;
+      const mm = String(month).padStart(2,'0');
+      const combined = 'RECEITAS X DESPESAS KWN';
+      const detail = 'DESPESAS KWN';
+      const compact = fixture().split('\n').map(line => JSON.parse(line)).filter(row => !row.at.sheet.startsWith('Itaú'));
+      for (const row of compact) {
+        const addr = row.at.cell;
+        if (addr.startsWith('C')) row.at.cell = col+addr.slice(1);
+        if (row.at.type==='d') row.value = `2024-${mm}-01 00:00:00`;
+        if (row.at.sheet===combined && addr==='A20') row.value = 'Receita';
+        if (row.at.sheet===combined && addr==='C17') row.value = -3;
+        if (month===6) {
+          const formula = row.at.sheet===combined && addr==='C8' ? '=SUM(H9:H18)'
+            : row.at.sheet===combined && addr==='C6' ? '=H8+H20'
+            : row.at.sheet===detail && addr==='C6' ? '=H8+H12+H27+H31+H39+H53+H58+H86+H92+H97' : null;
+          if (formula) { row.at.type = 'f'; row.value = formula; }
+        }
+      }
+      const lines = compact.map(row => JSON.stringify(row));
+      lines.push(cell(combined,'A18','s','VEÍCULOS'),cell(combined,`${col}18`,'n',-3));
+      if (month===6) {
+        for (const row of [8,12,27,31,53,58,86,92,97,41]) lines.push(cell(detail,'H'+row,'n',-3));
+        lines.push(cell(detail,'H39','f','=SUM(H40:H51)'));
+      }
+      const ingestion = { text_ingestion: { ...metadata.text_ingestion, execution_id:'worker-compact',
+        sheets:['Capa Relatório2','RESUMO KWM','ATIVOS KWN',combined,'RECEITAS KWN',detail] } };
+      await db.query(`insert into public.documents values($1,$2,$3,'v1',$4,'onedrive',false,'completed',$5,$6)`,
+        [id,owner,company,`${mm}.2024 Relatório Gerencial Kawana.xlsx`,ingestion,lines.join('\n')]);
+      await db.query(`insert into public.document_mvp_catalog values($1,$2,'v1','Kawana',true,'P1','reuse_text',2024,$3)`,[id,owner,month]);
+      await db.query(`insert into public.document_content_jobs values($1,$2,'v1','xlsx','extracted','worker-compact')`,[id,owner]);
+    }
+    await db.exec('set role service_role');
+    assert.deepEqual(await call(),{status:'ok',processed:2,candidates:2,metrics:6,categories:20});
+    assert.deepEqual(await call(),{status:'ok',processed:0,candidates:0,metrics:0,categories:0});
+    const recovered = (await db.query('select evidence from public.document_mvp_text_results where period_year=2024 and period_month=6')).rows[0].evidence;
+    assert.equal(recovered.derived_formula,true);
+    assert.deepEqual(recovered.facts.map(f=>f.amount),[100,30,70]);
+    assert.equal(recovered.expense_categories.at(-1).category,'VEÍCULOS');
     await db.exec('reset role; set role authenticated');
     await assert.rejects(call(),/permission denied/);
   } finally { await db.close(); }
