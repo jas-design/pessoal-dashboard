@@ -1,5 +1,20 @@
 # FABIO — Templates financeiros V3
 
+## Histórico comprovado Kawana — 26–27/12/2026
+
+O reconciliador XLSX chamado pelo workflow 14 passou a admitir os quatro
+originais de set–dez/2024 pela variante comprovada `Itaú Apl Kawana`. A regra
+exige extração 13C vigente e conferência de datas, células e totais nas três
+abas. Cada arquivo gera receita, despesa e resultado em revisão. O
+detalhamento só entra quando soma exatamente à despesa. A variante de 2025
+mantém sua exigência de categorias reconciliadas.
+
+O serviço de leitura compartilha os componentes do piloto e descobre períodos
+a partir dos candidatos autorizados e da fila de revisão financeira de 2026.
+A fonte principal é o XLSX conciliado. No par histórico, o PDF complementa a
+receita apenas com âncora vigente no XLSX. Os gráficos e a tabela cobrem 25
+competências em BRL, com uma linha por mês e lacunas sem preenchimento.
+
 ## Piloto Kawana com agosto — 26/12/2026
 
 O serviço compartilhado chama `dashboard_kawana_pilot_data(2025, 6, 8)`.

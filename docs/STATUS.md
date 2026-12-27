@@ -1,10 +1,39 @@
 # Estado verificado do projeto
 
-Última revisão operacional: 2026-12-26.
+Última revisão operacional: 2026-12-27.
 
 Este arquivo separa evidência local, verificação remota em modo somente leitura
 e informações ainda pendentes. Nenhuma constatação abaixo autoriza deploy,
 ativação de workflow, aprovação ou publicação financeira.
+
+## Histórico Kawana ampliado — 26–27/12/2026
+
+- O workflow 14 chamou o reconciliador XLSX existente após as migrations
+  `20261226193652` e `20261226193954`. Quatro originais P1 com ETags vigentes,
+  de set–dez/2024, acrescentaram 12 fatos BRL em revisão. A regra confere o
+  job 13C, a competência em três abas, a linha de receita, o total de despesas
+  e a diferença entre os totais. O detalhe de categorias divergiu da despesa
+  em todos os quatro arquivos e ficou fora de cada candidato.
+- O catálogo e a RPC confirmam 18 competências documentais, 54 fatos,
+  25 documentos-fonte e 63 categorias conciliadas. Set–dez/2025 e jan–ago/2025
+  já estavam completos e foram reaproveitados. O lote repetido retornou zero
+  e a chave documento + ETag + competência + métrica + moeda não apresentou
+  duplicatas. As execuções do workflow seguem sem retenção terminal.
+- O leitor histórico usa os candidatos vigentes e o vínculo entre PDF e XLSX
+  com documento, ETag, hash de origem e totais conciliados. Também reusa a fila
+  financeira existente em 2026, com leitura da fonte OneDrive e sem nova
+  persistência. A visão cobre jan/2023, mar e set–dez/2024, todo 2025 e jan,
+  fev, abr–ago/2026, com 25 competências em revisão. As categorias aparecem
+  somente em jan/2023 e jan–jun/2025.
+- Lacunas preservadas: jan–fev e abr–ago/2024 e períodos anteriores sem
+  trio vigente, devido aos layouts ou às evidências pendentes. Mar/2026
+  tem ETag divergente na fila e falta extração da versão vigente.
+  Set/2026 segue como a única publicação oficial da Kawana.
+- Aceite em Chrome a 1440 px e 390 px com reprodução local das respostas reais:
+  Dashboard e Financeiro exibiram 25 competências e sete competências com
+  categorias (63 itens). O leitor da fila interpreta `can_decide: null` em
+  registros legados como ausência de permissão. Check, build de 11 páginas,
+  testes de piloto e idempotência e Graphify concluídos.
 
 ## Agosto no piloto Kawana — 26/12/2026
 

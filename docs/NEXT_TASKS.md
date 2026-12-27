@@ -2,13 +2,14 @@
 
 Plano de implementação vigente: [AUTOMATION_TEMPLATE_V3.md](AUTOMATION_TEMPLATE_V3.md). O plano 2.0 permanece histórico.
 
-O piloto Kawana está disponível em `/dashboard?pilot=kawana` e
-`/financeiro?pilot=kawana`. O recorte atual termina em agosto/2025, com
-categorias somente em junho. A RPC real foi conferida em leitura e a interface
-foi exercitada separadamente com respostas controladas. Qualquer ampliação
-futura exige evidência vigente e conciliação da competência.
+O histórico Kawana está disponível em `/dashboard?pilot=kawana` e
+`/financeiro?pilot=kawana`, com 25 competências em revisão. Priorizar a
+versão atual do XLSX de mar/2026 na rota financeira já existente e os layouts
+de 2024 que ficaram sem prova. Set–dez/2024 já têm totais conciliados. Para
+recuperar suas categorias, é preciso comprovar a composição integral da
+despesa. Preservar as tentativas e ETags registradas.
 
-1. Preservar os 319 fatos em revisão, as 63 categorias conciliadas, os 162
+1. Preservar os 331 fatos documentais em revisão, as 63 categorias conciliadas, os 166
    candidatos vigentes e a publicação oficial de set/2026. As migrations
    `20261217004842`, `20261217155129`, `20261220160246` e `20261222132600` já
    estão aplicadas. Os dois lotes V3.2 recuperaram 15 documentos; a repetição

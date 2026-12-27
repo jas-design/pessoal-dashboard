@@ -89,10 +89,15 @@ function rpcError(error: { code?: string; message: string }) {
   return result;
 }
 
-function isReviewRow(value: unknown): value is FinanceReviewRow {
+type FinanceReviewWireRow = Omit<FinanceReviewRow, "can_decide" | "can_classify"> & {
+  can_decide: boolean | null;
+  can_classify: boolean | null;
+};
+
+function isReviewRow(value: unknown): value is FinanceReviewWireRow {
   if (!value || typeof value !== "object") return false;
 
-  const row = value as Partial<FinanceReviewRow>;
+  const row = value as Partial<FinanceReviewWireRow>;
   const validStatus = row.review_status === "pending_review"
     || row.review_status === "approved"
     || row.review_status === "rejected";
@@ -110,8 +115,8 @@ function isReviewRow(value: unknown): value is FinanceReviewRow {
     && validRole
     && typeof row.source_version_current === "boolean"
     && typeof row.is_deleted === "boolean"
-    && typeof row.can_decide === "boolean"
-    && typeof row.can_classify === "boolean";
+    && (typeof row.can_decide === "boolean" || row.can_decide === null)
+    && (typeof row.can_classify === "boolean" || row.can_classify === null);
 }
 
 function ensureListResult(value: unknown): FinanceReviewListResult {
@@ -131,7 +136,14 @@ function ensureListResult(value: unknown): FinanceReviewListResult {
     throw new Error("A fila de revisao retornou um formato inesperado.");
   }
 
-  return { total: result.total, items: result.items as FinanceReviewRow[] };
+  return {
+    total: result.total,
+    items: (result.items as FinanceReviewWireRow[]).map(row => ({
+      ...row,
+      can_decide: row.can_decide === true,
+      can_classify: row.can_classify === true,
+    })),
+  };
 }
 
 export async function listFinanceReviews(
