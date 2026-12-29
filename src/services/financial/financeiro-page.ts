@@ -509,10 +509,11 @@ async function loadUnavailablePayables(selectedPeriod: FinancialPeriod, companyI
   }
 }
 
-export async function loadFinanceiroPage() {
+export async function loadFinanceiroPage(reviewOnly = false) {
   updateVisibleView();
   updateViewLinks();
   updateReviewLink();
+  if (reviewOnly) return;
   bindOperationalFilters();
 
   try {

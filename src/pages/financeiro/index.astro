@@ -15,7 +15,6 @@ import "../../styles/pages/financial.scss";
   title="Financeiro"
   subtitle="Visao completa da sua saude financeira."
 >
-  <div data-regular-financial-overview>
   <section class="financeiro-page" data-financeiro-page>
     <div class="financeiro-page__toolbar" aria-label="Controles financeiros">
       <FinancialPeriodSelect targetPath="/financeiro" shortYear shared />
@@ -24,7 +23,7 @@ import "../../styles/pages/financial.scss";
 
     </div>
 
-    <nav class="financial-page-tabs" aria-label="Secoes financeiras">
+    <nav class="financial-page-tabs" aria-label="Secoes financeiras" data-financeiro-operational-nav hidden>
       <a href="/financeiro" data-financeiro-view-link="overview">Visao geral</a>
       <a href="/financeiro?view=receber" data-financeiro-view-link="receber" data-financeiro-operational-link hidden>
         A receber
@@ -43,6 +42,8 @@ import "../../styles/pages/financial.scss";
       <a href="/financeiro/revisao" data-financeiro-review-link>Revisao de dados</a>
     </nav>
 
+    <KawanaPilot view="financeiro" />
+    <div data-regular-financial-overview hidden>
     <p class="financeiro-data-status" data-financeiro-data-status role="status" hidden></p>
 
     <div data-financeiro-view="overview">
@@ -302,20 +303,18 @@ import "../../styles/pages/financial.scss";
         </div>
       </div>
     </section>
+    </div>
   </section>
   <AutomationMvpStatus />
-  </div>
-  <KawanaPilot view="financeiro" />
 </DashboardLayout>
 
 <script>
   import { loadFinanceiroPage } from "../../services/financial/financeiro-page";
+  import { loadFinancialOverview } from "../../scripts/financial/kawana-pilot";
 
-  if (document.querySelector("[data-regular-financial-overview]")) {
-    if (document.readyState === "loading") {
-      document.addEventListener("DOMContentLoaded", loadFinanceiroPage, { once: true });
-    } else {
-      loadFinanceiroPage();
-    }
+  function loadFinanceiro() {
+    void loadFinancialOverview(loadFinanceiroPage);
   }
+  if (document.readyState === "loading") document.addEventListener("DOMContentLoaded", loadFinanceiro, { once: true });
+  else loadFinanceiro();
 </script>

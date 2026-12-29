@@ -42,6 +42,22 @@ export function matchesPeriod(key: string, selection: string) {
   return selection === "all" || key === selection || key.startsWith(`${selection}-`);
 }
 
+export function financialOverviewTab(params: URLSearchParams): "official" | "review" | "operational" {
+  if (params.get("pilot") === "kawana") return "review";
+  if (["receber", "pagar", "movimentacoes"].includes(params.get("view") ?? "")) return "operational";
+  return params.get("tab") === "official" ? "official" : "review";
+}
+
+export function financialOverviewUrl(current: URL, path: string, companyId: string, tab: "official" | "review") {
+  const url = new URL(current);
+  url.pathname = path;
+  url.searchParams.delete("pilot");
+  url.searchParams.delete("view");
+  url.searchParams.set("company", companyId);
+  url.searchParams.set("tab", tab);
+  return url;
+}
+
 export function combinePeriods(sources: Record<PeriodSource, Iterable<string>>) {
   const options = new Map<string, PeriodSource[]>();
   for (const [source, keys] of Object.entries(sources) as [PeriodSource, Iterable<string>][]) {

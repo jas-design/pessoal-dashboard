@@ -92,6 +92,9 @@ const { targetPath = "/dashboard", shortYear = false, shared = false } = Astro.p
     }
 
     try {
+      const overview = document.querySelector("[data-financial-overview-tabs]")
+        ? await (await import("../../scripts/financial/kawana-pilot")).getFinancialOverview() : null;
+      if (overview?.tab === "review" && overview.company?.name === "Kawana") return;
       const params = new URLSearchParams(window.location.search);
       const companyId = params.get("company") || undefined;
       const container = select.closest<HTMLElement>("[data-financial-period-select]");
@@ -109,8 +112,16 @@ const { targetPath = "/dashboard", shortYear = false, shared = false } = Astro.p
           return;
         }
         const all = new Option("Todos os períodos", "all");
-        const options = data.options.map(({ key, sources }) =>
+        const visiblePeriods = overview?.tab === "official" ? data.options.filter(option => option.sources.includes("official"))
+          : overview?.tab === "review" ? data.options.filter(option => option.sources.some(source => source !== "official"))
+            : data.options;
+        const options = visiblePeriods.map(({ key, sources }) =>
           new Option(`${displayPeriod(key)} · ${sources.map(source => sourceLabels[source]).join(" / ")}`, key));
+        if (overview?.tab === "official") {
+          for (const year of new Set(visiblePeriods.map(option => option.key.slice(0, 4)))) {
+            if (!options.some(option => option.value === year)) options.push(new Option(`${year} · Oficial`, year));
+          }
+        }
         select.replaceChildren(all, ...options);
         if (selected !== "all" && !options.some(option => option.value === selected)) {
           const unavailable = new Option(`${displayPeriod(selected)} · indisponível nesta sessão`, selected);

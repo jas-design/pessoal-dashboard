@@ -4,10 +4,11 @@ import {
   buildExpenseCategoryChart,
   buildReviewCharts,
   normalizeCandidateReports,
+  selectMorganStanleyPositions,
   historicalParser,
   type CandidateRow,
 } from "../../src/services/documents/review-indicators";
-import { combinePeriods, matchesPeriod, periodKey, readLabiaDreContext, readPeriodSelection, writePeriodSelection } from "../../src/services/financial/period-selection";
+import { combinePeriods, financialOverviewTab, financialOverviewUrl, matchesPeriod, periodKey, readLabiaDreContext, readPeriodSelection, writePeriodSelection } from "../../src/services/financial/period-selection";
 
 function row(overrides: Partial<CandidateRow> = {}): CandidateRow {
   return {
@@ -53,6 +54,23 @@ test("troca de unidade libera o recorte antigo sem perder a unidade ou a aba", (
   writePeriodSelection(params, "all");
   assert.equal(params.toString(), "company=test&view=overview");
   assert.equal(readPeriodSelection(params), "all");
+});
+
+test("Dashboard e Financeiro compartilham empresa, aba e período sem depender do link do piloto", () => {
+  const original = new URL("http://localhost:4321/dashboard?pilot=kawana&period=2026-08&year=2026&month=8");
+  assert.equal(financialOverviewTab(original.searchParams), "review");
+  const review = financialOverviewUrl(original, "/financeiro", "kawana-id", "review");
+  assert.equal(review.pathname, "/financeiro");
+  assert.equal(review.searchParams.get("company"), "kawana-id");
+  assert.equal(review.searchParams.has("pilot"), false);
+  assert.equal(readPeriodSelection(review.searchParams), "2026-08");
+  assert.equal(financialOverviewTab(review.searchParams), "review");
+  const official = financialOverviewUrl(review, "/dashboard", "kawana-id", "official");
+  assert.equal(readPeriodSelection(official.searchParams), "2026-08");
+  assert.equal(financialOverviewTab(official.searchParams), "official");
+  assert.equal(financialOverviewTab(new URLSearchParams("company=kawana-id")), "review");
+  official.searchParams.set("view", "pagar");
+  assert.equal(financialOverviewTab(official.searchParams), "operational");
 });
 
 test("normaliza os cinco formatos e conserva moeda, escala, natureza e proveniência", () => {
@@ -187,4 +205,27 @@ test("posições Offshore mantêm total e componentes como séries independentes
   assert.deepEqual(chart?.series.map(series => [series.metric, series.values]), metrics.map(
     (metric, index) => [metric, [[100, 10, 20, 40][index]]],
   ));
+});
+
+test("piloto Morgan Stanley mantém três posições de fechamento comparáveis em USD", () => {
+  const report = (name: string, month: number, asOf: string, currency = "USD", sourceEtag = "current") => row({
+    document_id: name, source_etag: sourceEtag, documents: { file_name: name },
+    evidence: { state: "candidate", facts: [{
+      metric: "offshore_statement_total_value", amount: month * 100,
+      currency, period_kind: "position", as_of: asOf, line: 12,
+    }] },
+  });
+  const rows = normalizeCandidateReports([
+    report("04.2026 Extrato Morgan Stanley.pdf", 4, "2026-04-30"),
+    report("09.2026 Extrato Morgan Stanley.pdf", 9, "2026-09-30"),
+    report("10.2026 Extrato Morgan Stanley.pdf", 10, "2026-10-31"),
+    report("07.2026 Extrato iCapital Apollo Lakshmi.pdf", 7, "2026-07-31"),
+    report("05.2026 Extrato Morgan Stanley.pdf", 5, "2026-05-20"),
+    report("06.2026 Extrato Morgan Stanley.pdf", 6, "2026-06-30", "BRL"),
+    report("08.2026 Extrato Morgan Stanley.pdf", 8, "2026-08-31", "USD", ""),
+  ], "FSC Offshore").flatMap(report => report.facts);
+  const [chart] = buildReviewCharts(selectMorganStanleyPositions(rows), ["offshore_statement_total_value"]);
+  assert.deepEqual(chart?.periods, ["2026-04-30", "2026-09-30", "2026-10-31"]);
+  assert.deepEqual(chart?.series[0]?.values, [400, 900, 1000]);
+  assert.equal(chart?.currency, "USD");
 });

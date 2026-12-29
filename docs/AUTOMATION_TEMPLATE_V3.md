@@ -1,5 +1,35 @@
 # FABIO — Templates financeiros V3
 
+## Contrato mínimo e segundo piloto — 28/12/2026
+
+Um template por família de layout extrai as métricas que a tela usa.
+Cada valor leva unidade, moeda, competência ou data de posição, natureza
+(mensal, acumulado ou posição) e referência ao documento, ETag e célula,
+linha ou página. Categorias entram quando conciliadas com o total.
+
+- **Kawana, relatório gerencial:** receita, despesa e resultado do mês.
+  A coluna mensal deve ser identificada pelo cabeçalho. Conferir em
+  centavos o resultado e os totais nas abas de detalhe. O leitor usa
+  a extração 13C vigente em 2026 enquanto a fila contém os acumulados legados.
+- **FSC Offshore, extrato Morgan Stanley:** saldo total da posição em USD,
+  disponibilidades, renda fixa e preferenciais e fundos. O avaliador
+  existente confere o fechamento do mês e compara o total da capa com o
+  da seção de alocação. O gráfico usa posições individuais por data e o
+  KPI usa a última posição do período filtrado. Outros extratos podem
+  aparecer no detalhamento em revisão.
+
+O workflow 14 reutiliza o avaliador existente por documento e ETag. A
+validação do segundo piloto reproduziu os 12 fatos de abr, set e out/2026
+com o texto e a ETag que deram origem aos candidatos existentes.
+
+No ciclo de 29/12/2026, a automação verificou as sete unidades sem alterar
+publicações. As filas reais são FSC Consolidado, FSC Offshore, FSC PF,
+IRPF - FSC, Kawana e Tributário. Lábia permanece sem fato financeiro
+comprovado. O lote não força um parser quando o avaliador retorna layout
+incompatível ou ausência de evidência. O próximo documento deve ser escolhido
+pela combinação unidade, família, competência, ETag vigente e parser que já
+passou pelo avaliador da família.
+
 ## Variante compacta Kawana 2024 — 27/12/2026
 
 A migration `20261227164113` amplia o reconciliador XLSX existente do workflow

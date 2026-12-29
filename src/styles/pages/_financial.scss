@@ -3,7 +3,8 @@
   gap: var(--space-xl);
 }
 
-.financeiro-page > [data-financeiro-view]:not([hidden]) {
+.financeiro-page [data-regular-financial-overview]:not([hidden]),
+.financeiro-page [data-financeiro-view]:not([hidden]) {
   display: grid;
   gap: var(--space-xl);
 }

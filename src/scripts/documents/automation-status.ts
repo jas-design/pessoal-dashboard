@@ -2,6 +2,7 @@ import { getAutomationStatus, getDocumentCoverageByCategory, listCandidateReader
 import {
   buildExpenseCategoryChart,
   buildReviewCharts,
+  selectMorganStanleyPositions,
   type ReviewExpenseCategory,
   type ReviewIndicator,
 } from "../../services/documents/review-indicators";
@@ -47,9 +48,9 @@ const reviewProfiles: Record<string, { title: string; metrics: string[] }> = {
   Kawana: { title: "Despesas e resultado · em revisão", metrics: ["expense", "total_expense", "net_result"] },
   "FSC PF": { title: "Patrimônio e investimentos · em revisão", metrics: ["investment_account_value", "investment_consolidated_balance", "cash_and_automatic_investments_balance", "investment_equity_gross_subtotal"] },
   "FSC Consolidado": { title: "Patrimônio · em revisão", metrics: ["net_worth", "consolidated_wealth"] },
-  "FSC Offshore": { title: "Posições de investimentos · em revisão", metrics: [
+  "FSC Offshore": { title: "Morgan Stanley · em revisão", metrics: [
     "offshore_statement_total_value", "offshore_cash_availability", "offshore_fixed_income_and_preferreds",
-    "offshore_mutual_funds", "investment_account_value",
+    "offshore_mutual_funds",
   ] },
   "IRPF - FSC": { title: "Rendimentos e imposto de renda · em revisão", metrics: ["taxable_income", "income_tax_due", "tax_withheld"] },
   Tributário: { title: "Impostos por exercício · em revisão", metrics: ["income_tax_due", "income_tax_balance_due", "tax_refund"] },
@@ -325,7 +326,13 @@ export async function loadAutomationMvpStatus() {
   } else {
     categoryStatus.textContent = "Selecione uma unidade para consultar as contagens.";
   }
-  if (reviewUnit?.access === "denied") {
+  if (reviewUnit.name === "Kawana" && document.querySelector("[data-kawana-pilot]:not([hidden])")) {
+    if (profileTitle) profileTitle.textContent = "Documentos e acesso";
+    status.hidden = true;
+    await coverageRequest;
+    return;
+  }
+  if (reviewUnit.access === "denied") {
     status.textContent = "Aguardando concessão de leitura dos indicadores em revisão desta unidade.";
     await coverageRequest;
     return;
@@ -359,7 +366,8 @@ export async function loadAutomationMvpStatus() {
   const isDashboard = positionCharts.closest<HTMLElement>("[data-automation-status]")?.dataset.dashboardOverview === "true";
   const chartBudget = isDashboard && reviewUnit.name === "Kawana" ? 1 : 2;
   try {
-    await renderReviewCharts(positionCharts, kpis, rows, profile?.metrics ?? [], chartBudget, isDashboard);
+    const chartRows = reviewUnit.name === "FSC Offshore" ? selectMorganStanleyPositions(rows) : rows;
+    await renderReviewCharts(positionCharts, kpis, chartRows, profile?.metrics ?? [], chartBudget, isDashboard);
     if (reviewUnit.name === "Kawana") await renderExpenseCategoryChart(positionCharts, expenseCategories);
   } catch {
     status.hidden = false;

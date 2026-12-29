@@ -2,12 +2,28 @@
 
 Plano de implementação vigente: [AUTOMATION_TEMPLATE_V3.md](AUTOMATION_TEMPLATE_V3.md). O plano 2.0 permanece histórico.
 
-O histórico Kawana está disponível em `/dashboard?pilot=kawana` e
-`/financeiro?pilot=kawana`, com 32 competências em revisão e todos os meses
+O segundo piloto reaproveita os extratos Morgan Stanley do FSC Offshore.
+Confirmar a série USD no Dashboard e no Financeiro com sessão autorizada,
+incluindo os fechamentos de abr, set e out/2026. Para ampliar a cobertura,
+priorizar os cinco PDFs de mar e mai–ago/2026 já catalogados, ainda
+pendentes de extração de texto. A reconciliação dos fatos
+legados da Kawana continua pela RPC autorizada e depende de manifesto vigente
+por competência.
+
+O histórico Kawana está disponível ao selecionar a empresa no Dashboard ou
+no Financeiro, na aba Em revisão. Os links com `?pilot=kawana` encaminham
+à mesma seleção. São 32 competências em revisão e todos os meses
 de 2024 conciliados. Mar/2026 exige o binário original vinculado à ETag
 vigente e uma prova inequívoca da receita. As categorias de abr e set–dez/2024
 dependem de detalhamento que concilie e represente corretamente os ajustes.
 Preservar as tentativas e ETags registradas.
+
+O ciclo do workflow 14 de 29/12 não gerou novos candidatos. Para continuar
+com dados reais, priorizar os documentos mais recentes que ainda possuem
+binário ou texto sem resultado por família. Não forçar os P2 do FSC PF sem
+uma lista direcionada de documentos e não reprocessar contratos, cópias ou
+ETags vencidas. Lábia continua bloqueada até existir DRE ou balanço com
+moeda, escala e competência comprovadas.
 
 1. Preservar os 352 fatos documentais em revisão, as 120 categorias conciliadas, os 173
    candidatos vigentes e a publicação oficial de set/2026. As migrations

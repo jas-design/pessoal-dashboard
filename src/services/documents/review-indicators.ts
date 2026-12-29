@@ -60,6 +60,22 @@ export interface ReviewExpenseCategory {
   sourceEtag: string | null;
 }
 
+const morganStanleyMetrics = new Set([
+  "offshore_statement_total_value", "offshore_cash_availability",
+  "offshore_fixed_income_and_preferreds", "offshore_mutual_funds",
+]);
+
+export function selectMorganStanleyPositions(rows: ReviewIndicator[]) {
+  return rows.filter(row => {
+    if (row.unit !== "FSC Offshore" || row.currency !== "USD" || row.periodKind !== "position" ||
+        !row.sourceEtag || !row.asOf || !row.month || !morganStanleyMetrics.has(row.metric)) return false;
+    const month = String(row.month).padStart(2, "0");
+    const lastDay = new Date(Date.UTC(row.year, row.month, 0)).getUTCDate();
+    return row.fileName === `${month}.${row.year} Extrato Morgan Stanley.pdf` &&
+      row.asOf === `${row.year}-${month}-${lastDay}`;
+  });
+}
+
 export function buildReviewCharts(rows: ReviewIndicator[], priority: string[]) {
   const groups = new Map<string, ReviewIndicator[]>();
   for (const row of rows) {

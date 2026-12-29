@@ -7,7 +7,7 @@ interface Props {
 
 const { manageCandidateReaders = false } = Astro.props;
 ---
-<section class="dashboard-automation-status" data-automation-status data-dashboard-overview={manageCandidateReaders} aria-labelledby="automation-status-title">
+<section class="dashboard-automation-status" data-automation-status data-dashboard-overview={manageCandidateReaders} aria-labelledby="automation-status-title" hidden>
   <h2 id="automation-status-title" data-automation-profile-title>Indicadores em revisão</h2>
   <p data-automation-candidate-status role="status">Carregando indicadores…</p>
   <div class="unit-review-kpis" data-automation-review-kpis hidden></div>
@@ -59,13 +59,3 @@ const { manageCandidateReaders = false } = Astro.props;
     )}
   </details>
 </section>
-
-<script>
-  import { loadAutomationMvpStatus } from "../../scripts/documents/automation-status";
-
-  if (document.readyState === "loading") {
-    document.addEventListener("DOMContentLoaded", loadAutomationMvpStatus, { once: true });
-  } else {
-    void loadAutomationMvpStatus();
-  }
-</script>

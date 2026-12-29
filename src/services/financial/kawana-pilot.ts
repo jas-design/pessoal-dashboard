@@ -114,7 +114,66 @@ export function selectKawanaHistory(rows: Candidate[], companyId: string) {
 }
 
 type HistoryMonth = ReturnType<typeof selectKawanaHistory>[number];
-type ReviewDocument = { id: string; source_etag: string; file_name: string };
+type ReviewDocument = {
+  id: string; source_etag: string; file_name: string;
+  extracted_text: string | null; text_etag: string | null; text_version: string | null;
+};
+
+function readKawana2026Month(doc: ReviewDocument, period: string) {
+  if (doc.text_etag !== doc.source_etag || doc.text_version !== "13c-v1" || !doc.extracted_text) return null;
+
+  const combined = "RECEITAS X DESPESAS KWN";
+  const revenueDetail = "RECEITAS KWN";
+  const expenseDetail = "DESPESAS KWN";
+  const sheets = new Map([combined, revenueDetail, expenseDetail]
+    .map(sheet => [sheet, new Map<string, { type: string; value: unknown }>()]));
+  for (const line of doc.extracted_text.split("\n")) {
+    if (!line.trim()) continue;
+    try {
+      const entry = JSON.parse(line);
+      const cells = sheets.get(entry?.at?.sheet?.trim());
+      if (!cells) continue;
+      const address = entry.at.cell;
+      if (typeof address !== "string" || cells.has(address)) return null;
+      cells.set(address, { type: entry.at.type, value: entry.value });
+    } catch {
+      return null;
+    }
+  }
+
+  function monthlyColumn(sheet: string) {
+    const columns = [...sheets.get(sheet)!].flatMap(([address, cell]) => {
+      const date = `${period}-01`;
+      if (!/^[A-Z]{1,3}4$/.test(address) || address === "A4" || address === "B4" ||
+          cell.type !== "d" ||
+          ![date, `${date} 00:00:00`, `${date}T00:00:00`].includes(String(cell.value))) return [];
+      return [address.slice(0, -1)];
+    });
+    return columns.length === 1 ? columns[0] : null;
+  }
+
+  function amount(sheet: string, address: string) {
+    const cell = sheets.get(sheet)?.get(address);
+    return cell?.type === "n" ? cents(cell.value) : null;
+  }
+
+  const column = monthlyColumn(combined);
+  const revenueColumn = monthlyColumn(revenueDetail);
+  const expenseColumn = monthlyColumn(expenseDetail);
+  const labels = sheets.get(combined)!;
+  const revenueRows = [23, 24].filter(row => labels.get(`A${row}`)?.value === "Receita");
+  if (!column || !revenueColumn || !expenseColumn || revenueRows.length !== 1 ||
+      labels.get("A6")?.value !== "Resultado" || labels.get("A8")?.value !== "Despesa") return null;
+
+  const revenue = amount(combined, `${column}${revenueRows[0]}`);
+  const signedExpense = amount(combined, `${column}8`);
+  const result = amount(combined, `${column}6`);
+  if (revenue === null || revenue < 0 || signedExpense === null || signedExpense >= 0 ||
+      result === null || revenue + signedExpense !== result ||
+      amount(revenueDetail, `${revenueColumn}6`) !== revenue ||
+      amount(expenseDetail, `${expenseColumn}6`) !== signedExpense) return null;
+  return { revenue, expense: -signedExpense, result };
+}
 
 function isPendingKawana2026(row: FinanceReviewRow, companyId: string) {
   return row.company_id === companyId && row.review_status === "pending_review" &&
@@ -141,12 +200,10 @@ export function selectKawana2026Review(rows: FinanceReviewRow[], documents: Revi
     const primary = candidates.filter(row => row.source_usage_role === "primary");
     const facts = primary.length ? primary : candidates;
     if (new Set(facts.map(row => JSON.stringify([row.document_id, row.source_etag]))).size !== 1) return [];
-    const [revenue, expense, result] = metrics.map(metric => {
-      const matches = facts.filter(row => row.metric === metric);
-      return matches.length === 1 ? cents(matches[0]!.amount) : null;
-    });
-    if (revenue == null || expense == null || result == null ||
-        revenue < 0 || expense < 0 || revenue - expense !== result) return [];
+    if (facts.length !== metrics.length || new Set(facts.map(row => row.metric)).size !== metrics.length) return [];
+    const monthly = readKawana2026Month(byId.get(facts[0]!.document_id)!, period);
+    if (!monthly) return [];
+    const { revenue, expense, result } = monthly;
     return [{ period, year: 2026, month: Number(period.slice(5)), currency: "BRL", status: "Em revisão",
       revenue: revenue / 100, expense: expense / 100, result: result / 100, sources: 1, categories: [] }];
   });
@@ -187,7 +244,8 @@ export async function getKawanaPilotData(
   }
   const ids = [...new Set(pending.map(row => row.document_id))];
   if (!ids.length) return months;
-  const { data: documents, error: documentError } = await client.from("documents").select("id,source_etag,file_name")
+  const { data: documents, error: documentError } = await client.from("documents")
+    .select("id,source_etag,file_name,extracted_text,text_etag:metadata->text_ingestion->>source_etag,text_version:metadata->text_ingestion->>version")
     .eq("company_id", companyId).eq("provider", "onedrive").eq("is_deleted", false).in("id", ids);
   if (documentError || !documents) throw new Error("Origem dos relatórios Kawana de 2026 indisponível.");
 

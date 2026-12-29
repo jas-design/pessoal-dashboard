@@ -1,12 +1,57 @@
 # Estado verificado do projeto
 
-Última revisão operacional: 2026-12-27.
+Última revisão operacional: 2026-12-28.
 
 Este arquivo separa evidência local, verificação remota em modo somente leitura
 e informações ainda pendentes. Nenhuma constatação abaixo autoriza deploy,
 ativação de workflow, aprovação ou publicação financeira.
 
+## Ciclo de automação por unidade — 29/12/2026
+
+- O workflow 14 F14inc12A3Pilot1 foi executado pelo gatilho agendado
+  em produção, usando as rotas existentes, lote limitado, ETag e revisão
+  idempotente. A instância não reteve o ID após o término porque
+  saveDataSuccessExecution=none e saveDataErrorExecution=none.
+- A consulta pós-ciclo encontrou candidatos reais vigentes para FSC
+  Consolidado (12 documentos), FSC Offshore (23), FSC PF (79), IRPF - FSC
+  (8), Kawana (32) e Tributário (6). Lábia não possui candidato financeiro
+  comprovado e permanece sem valores no painel.
+- A seleção do melhor extrator segue o perfil já instalado. mvp-text-families-v1
+  atende relatórios e extratos textuais com cabeçalho compatível, o avaliador
+  fiscal escolhe o parser anual para IRPF/Tributário, e os P2 do FSC PF
+  exigem o avaliador posicional direcionado. A função rejeita ETag divergente,
+  moeda ou período ausente, conflito e duplicata.
+- O ciclo não aumentou a fila de candidatos. Os documentos sem resultado
+  foram preservados como lacunas, exceções ou itens pendentes de binário,
+  sem criação de valores inferidos.
+
+## Navegação financeira por unidade
+
+- Dashboard e Financeiro compartilham seleção de empresa, período e aba via
+  URL. Em revisão abre por padrão ao selecionar uma empresa. Oficial
+  consulta a publicação do recorte escolhido. Os links antigos do piloto
+  convergem para a aba Em revisão da Kawana, com filtros visíveis.
+- Para a Kawana, o seletor da aba Em revisão oferece os anos e meses
+  conciliados pelo leitor existente. O Financeiro preserva esses filtros ao
+  abrir o detalhamento. As outras unidades usam os gráficos de revisão existentes.
+
+## Segundo piloto — FSC Offshore
+
+- O avaliador atual reproduziu os 12 fatos em revisão dos extratos Morgan
+  Stanley de abr, set e out/2026, com ETags vigentes e competência de
+  fechamento. Há 15 posições desse layout no Supabase, todas em USD.
+- Dashboard e Financeiro usam a mesma série Morgan Stanley na seção de
+  revisão. Cada fechamento é exibido como posição e o KPI mostra o
+  fechamento mais recente do filtro. Extratos de outras instituições
+  permanecem acessíveis na tabela de evidências.
+
 ## Lacunas Kawana V3 — 27/12/2026
+
+- No piloto Kawana, os gráficos e KPIs de 2026 usam as células mensais
+  do texto 13C no Supabase para os documentos com fatos em revisão.
+  A leitura exige ETag vigente, cabeçalho único nas três abas e
+  conciliação em centavos. Jan, fev e abr–ago somam R$ 25.241,56 de
+  receita, R$ 894.240,82 de despesa e −R$ 868.999,26 de resultado.
 
 - O workflow 14 gravou sete candidatos para jan, fev e abr–ago/2024,
   com **21 fatos BRL e 57 categorias**. O reconciliador reutiliza o

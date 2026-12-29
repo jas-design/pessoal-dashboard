@@ -16,14 +16,15 @@ const loadingSparklinePath = "M 0 36 L 240 36";
   title="Dashboard Financeiro"
   subtitle="Indicadores e documentos por unidade."
 >
-  <div data-regular-financial-overview>
   <section class="dashboard-financial-controls" aria-label="Escopo financeiro">
     <FinancialCompanySelect targetPath="/dashboard" publishedOnly />
     <FinancialPeriodSelect shared />
+  </section>
+  <KawanaPilot view="dashboard" />
+  <div data-regular-financial-overview hidden>
     <p data-dashboard-financial-status role="status" aria-live="polite">
       Verificando origem dos dados financeiros...
     </p>
-  </section>
 
   <div data-dashboard-official hidden>
   <section class="metrics-grid" id="dashboard-metrics-grid" aria-live="polite">
@@ -47,16 +48,16 @@ const loadingSparklinePath = "M 0 36 L 240 36";
   <RevenueExpenseChart />
 
   </div>
-  <AutomationMvpStatus manageCandidateReaders />
   </div>
-  <KawanaPilot view="dashboard" />
+  <AutomationMvpStatus manageCandidateReaders />
 </DashboardLayout>
 
 <script>
   import { loadFinancialDashboard } from "../services/financial/dashboard-data";
+  import { loadFinancialOverview } from "../scripts/financial/kawana-pilot";
 
   function loadDashboard() {
-    if (document.querySelector("[data-regular-financial-overview]")) void loadFinancialDashboard();
+    void loadFinancialOverview(loadFinancialDashboard);
   }
 
   if (document.readyState === "loading") {

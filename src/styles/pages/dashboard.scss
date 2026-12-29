@@ -26,7 +26,7 @@
 
 .dashboard-automation-status {
   margin-block: 24px;
-  display: grid;
+  &:not([hidden]) { display: grid; }
   gap: 14px;
 
   summary { cursor: pointer; }

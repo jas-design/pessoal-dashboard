@@ -20,6 +20,7 @@ const { targetPath = "/dashboard", publishedOnly = false } = Astro.props;
 <script>
   import { getAccessibleFinancialCompanies } from "../../services/financial/companies";
   import { writePeriodSelection } from "../../services/financial/period-selection";
+  import { getFinancialOverview } from "../../scripts/financial/kawana-pilot";
 
   function navigateToCompany(container: HTMLElement, companyId: string) {
     const url = new URL(window.location.href);
@@ -29,6 +30,7 @@ const { targetPath = "/dashboard", publishedOnly = false } = Astro.props;
 
     if (unitOverview && companyId !== url.searchParams.get("company")) {
       writePeriodSelection(url.searchParams, "all");
+      if (document.querySelector("[data-financial-overview-tabs]")) url.searchParams.delete("tab");
     } else if (!url.searchParams.has("year") && !url.searchParams.has("month")) {
       const periodMatch = periodSelect?.value.match(/^(\d{4})-(\d{2})$/);
 
@@ -61,9 +63,10 @@ const { targetPath = "/dashboard", publishedOnly = false } = Astro.props;
     const initialUrl = new URL(window.location.href);
 
     try {
-      const companies = await getAccessibleFinancialCompanies();
+      const overview = document.querySelector("[data-financial-overview-tabs]");
+      const companies = overview ? (await getFinancialOverview()).companies : await getAccessibleFinancialCompanies();
 
-      if (!initialUrl.searchParams.has("company") && companies.length === 1) {
+      if (!overview && !initialUrl.searchParams.has("company") && companies.length === 1) {
         initialUrl.searchParams.set("company", companies[0].id);
         window.location.replace(initialUrl.toString());
         return;
@@ -78,14 +81,14 @@ const { targetPath = "/dashboard", publishedOnly = false } = Astro.props;
 
       if (selectedCompany && companies.some((company) => company.id === selectedCompany)) {
         select.value = selectedCompany;
-        status.textContent = "Dados aprovados são isolados por empresa.";
+        status.textContent = overview ? "" : "Dados aprovados são isolados por empresa.";
       } else if (selectedCompany) {
         select.append(new Option("Empresa selecionada indisponível", selectedCompany));
         select.value = selectedCompany;
         status.textContent = "Empresa inativa ou sem permissão para esta sessão.";
         status.dataset.tone = "error";
       } else {
-        status.textContent = publishedOnly ? "Selecione uma unidade para consultar publicações aprovadas."
+        status.textContent = overview ? "" : publishedOnly ? "Selecione uma unidade para consultar publicações aprovadas."
           : "Valores legados não são atribuídos a nenhuma empresa.";
       }
 

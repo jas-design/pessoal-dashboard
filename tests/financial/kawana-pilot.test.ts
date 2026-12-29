@@ -107,12 +107,28 @@ test("mantém os totais provados e omite categorias incompletas ou duplicadas", 
   assert.equal(rows[2]?.revenue, 0);
 });
 
-test("reusa o trio de 2026 em revisão com ETag vigente e exclui setembro publicado", () => {
-  const documents = [1, 2, 3, 9].map(month => ({
-    id: String(month),
-    source_etag: month === 3 ? "new" : "current",
-    file_name: `0${month}.2026 Relatório Gerencial Kawana.xlsx`,
-  }));
+test("reconcilia células mensais vigentes em 2026 sem somar os acumulados da fila", () => {
+  const documents = [1, 2, 3, 4, 5, 6, 7, 9].map(month => {
+    const combined = "RECEITAS X DESPESAS KWN";
+    const date = `2026-0${month}-01 00:00:00`;
+    const cells = [
+      [combined, "A6", "s", "Resultado"], [combined, "A8", "s", "Despesa"],
+      [combined, "A24", "s", "Receita"], [combined, "C4", "d", date],
+      [combined, "C24", "n", 4.1], [combined, "C8", "n", -20.2], [combined, "C6", "n", -16.1],
+      [combined, "B24", "n", 100.1], [combined, "B8", "n", -200.2], [combined, "B6", "n", -100.1],
+      ["RECEITAS KWN", "C4", "d", date], ["RECEITAS KWN", "C6", "n", 4.1],
+      ["DESPESAS KWN", "D4", "d", date], ["DESPESAS KWN", "D6", "n", month === 5 ? -21.2 : -20.2],
+    ];
+    if (month === 6) cells.push([combined, "D4", "d", date]);
+    return {
+      id: String(month),
+      source_etag: month === 3 ? "new" : "current",
+      text_etag: month === 4 ? "old" : "current",
+      text_version: "13c-v1",
+      file_name: `0${month}.2026 Relatório Gerencial Kawana.xlsx`,
+      extracted_text: cells.map(([sheet, cell, type, value]) => JSON.stringify({ at: { sheet, cell, type }, value })).join("\n"),
+    };
+  });
   const rows = documents.flatMap(doc => [["revenue", 100.1], ["expense", 200.2], ["net_result", -100.1]]
     .map(([metric, amount]) => ({
       document_id: doc.id, company_id: company, source_etag: "current", period_month: `2026-0${doc.id}-01`,
@@ -120,5 +136,8 @@ test("reusa o trio de 2026 em revisão com ETag vigente e exclui setembro public
       source_usage_role: "unclassified", review_status: doc.id === "2" ? "approved" : "pending_review",
     } as FinanceReviewRow)));
   const months = selectKawana2026Review(rows, documents, company);
-  assert.deepEqual(months.map(month => [month.period, month.sources, month.status]), [["2026-01", 1, "Em revisão"]]);
+  assert.deepEqual(months.map(month => [month.period, month.revenue, month.expense, month.result, month.status]), [
+    ["2026-01", 4.1, 20.2, -16.1, "Em revisão"],
+    ["2026-07", 4.1, 20.2, -16.1, "Em revisão"],
+  ]);
 });
